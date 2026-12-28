@@ -4,7 +4,7 @@ A personal finance web app that answers three everyday questions: **where did th
 
 This repository holds the **demo version** with made-up data, in English and Serbian, together with the product documentation. The real app is private and is not part of this repository.
 
-**[Open the live demo](https://claude.ai/artifact/XKVsePygrfUhhPHC3U4kPs)**
+**[Open the live demo](https://mimamaric.github.io/money-and-expenses-demo/)**
 
 ![Overview screen: balances, monthly spending and upcoming costs](docs/img/overview.png)
 
