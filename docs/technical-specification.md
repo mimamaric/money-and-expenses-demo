@@ -1,0 +1,161 @@
+# Technical specification
+
+Version 1.8.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+
+## 1. Real app and demo
+
+| Part | Real app (private) | This demo |
+|---|---|---|
+| Interface and business rules | Yes | The same |
+| Database | JSON documents, readable only by the owner | In memory, gone on reload |
+| Receipts from email and calendar visits | Daily job | Sample entries |
+| CSV import | User's own file | Built-in sample file |
+| Backup | Daily and monthly copies | Not needed |
+| Excel export | Yes | Yes |
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  S[Receipt scanner app] -->|PDF by email| M[Mailbox folder]
+  B[Bills and online orders] --> M
+  M -->|read only| J[Daily job, AI agent]
+  C[Calendar] -->|read only| J
+  J -->|adds new documents| D[(App database)]
+  J -->|copies| K[(Cloud backup)]
+  A[Web app: interface and all business rules] <--> D
+  F[CSV file] --> A
+  A --> X[Excel export]
+```
+
+- **Web app:** HTML, CSS and JavaScript without a framework. All calculations run in the browser.
+- **Database:** JSON documents built into the hosting platform (Claude artifacts). Changes reach the open page without a refresh.
+- **Daily job:** a scheduled AI agent reads new receipts and finished appointments, records them, and makes a backup. It may only add documents and never changes the user's entries.
+- **Demo:** the same app with the database replaced by a small in-memory version with the same interface (`demoBaza` in `js/demo-data.js`).
+
+## 3. Data model
+
+| Collection | Content |
+|---|---|
+| `mes/YYYY-MM` | All entries of one month, `{tx: {id: entry}}` |
+| `mejl/<id>` | One document per processed email or appointment; also proof that it was already handled |
+| `sif/...` | Codebooks: categories, item types, rules, shops, bills, accounts, balance checks, settings |
+
+Entries are grouped by month, so one read returns a whole month. A deleted entry keeps the value `null`, so that a repeated import does not bring it back.
+
+### Entry
+
+| Field | Meaning |
+|---|---|
+| `d`, `h`, `t` | Date, time on the receipt, time of recording |
+| `v`, `f`, `p` | Displayed place, company name, shop |
+| `l` | Lines: amount `a`, item type `va`, name `n`, quantity `q` |
+| `tip` | Empty for an expense, `u` for income, `p` for a transfer (`od` from, `u` to, `iz` amount) |
+| `r` | Account: `tekuci` current, `kes` cash, `stednja` savings, `devizni` foreign currency |
+| `s` | Source: receipt, email, calendar, automatic bill or manual |
+| `j`, `g` | One-off or yearly cost, left out of the monthly average |
+| `pr` | Amount needs to be checked |
+| `um` | Earlier entries that this one replaces |
+| `pv` | Balance check to which the entry belongs |
+| `ev`, `ku` | Amount in euros and exchange rate |
+| `hold`, `skip`, `dup` | Waiting for a decision, skipped, and the reason |
+
+```json
+{ "d": "2027-01-09", "v": "Office software", "l": [{ "a": 10900, "va": "softver" }], "g": 1 }
+```
+
+### Bill
+
+| Field | Meaning |
+|---|---|
+| `n`, `iz`, `va` | Name, expected amount, item type |
+| `dan`, `mes` | Day of the month; with `mes` the bill is yearly |
+| `val`, `ev`, `ku` | Currency, amount in euros, exchange rate |
+| `poc`, `do`, `pret` | Valid from, valid until, and the bill it continues |
+| `kw` | Words by which a payment is recognised |
+
+## 4. Business rules
+
+### 4.1 Classification
+The first rule that applies wins:
+1. a manual correction for that item;
+2. a rule whose word starts a word in the item name, longer words first;
+3. the type stored with the line, or the default type of the shop.
+
+Accents, letter case and item codes are ignored.
+
+### 4.2 Balances
+- **Displayed balance:** the sum of the last entered balances. Only the user changes it.
+- **Expected balance:** the entered balance plus later income, minus later expenses, with transfers. It is used for the balance check, forecast, purchase check and savings.
+- For entries on the same day, the time of purchase is compared with the time of the balance entry. If it is not known, the time of recording is used.
+
+### 4.3 Balance check
+
+```
+difference = previous balance + income − expenses ± transfers − actual balance
+```
+
+| Result | Meaning |
+|---|---|
+| Actual balance is lower | An expense or a transfer is probably missing |
+| Actual balance is higher | An income is missing, or an expense was recorded twice or at a higher amount |
+| Match | Difference below 1 RSD; 200 RSD for the foreign currency account, because of exchange rates |
+
+A new check takes over all unresolved checks in a row for the same accounts, so there is never more than one open difference per account group. Missing cash is recorded automatically as unassigned cash.
+
+### 4.4 Forecast
+- **Bills:** every unpaid bill of the month. A payment is matched by keyword, then by the closest amount.
+- **Variable costs:** the median of the last three full months for each category. In the current month, what is already spent is subtracted, never below zero.
+- **Income:** only income that is switched on and not yet due. Late income is not counted until it is confirmed.
+- **Left out of the typical month:** one-off and yearly costs.
+
+### 4.5 Purchase check
+The balance is simulated day by day: bills on their dates, variable costs evenly, income on the day it arrives. If current accounts and cash drop below zero, the rest comes from savings.
+
+| Answer | Condition |
+|---|---|
+| Yes, it fits | With a regular salary, current accounts and cash stay at or above the reserve for three months |
+| Wait until a date | The condition above is met only after a coming income |
+| Only from savings | No coming income solves it, but savings cover the gap |
+| It is tight | There is enough money, but it drops below the reserve |
+| It does not fit | The money would not cover the bills of the next three months |
+
+Without a regular salary, the answer depends on how many days sooner the money would run out.
+
+### 4.6 Savings plan
+1. Start from the salary and a typical month.
+2. The amount to set aside is the lower of salary × percentage and salary − typical month, rounded down to 1,000 RSD and never below zero.
+3. One twelfth of yearly costs and gifts is filled first. The rest is real savings.
+
+### 4.7 Bills in euros and changed terms
+When the price, account, currency or rate of a bill changes, the app asks from when the change applies. From a date, the old bill is closed and a new one continues it, so earlier months stay as they were. A correction of a mistake applies to the whole period.
+
+### 4.8 CSV import
+The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are detected automatically. Each receipt gets a permanent identifier from its date, time and company, so the same file can be imported again. A receipt is matched with an earlier entry by amount (up to 1 RSD), shop and date (up to 5 days).
+
+## 5. Security and privacy
+- Only the owner can read and write the real database. The platform enforces this, not the page.
+- Passwords, card numbers and bank account numbers are not stored.
+- Text from emails, files and the database is escaped before it is shown, so it cannot run as code.
+- The daily job treats email text as data and ignores any instructions in it.
+- Backups are checked for completeness before they replace an older copy.
+
+## 6. Testing
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.8.1:
+
+| Check | Result |
+|---|---|
+| All 10 screens open in both languages without page errors | Passed |
+| No horizontal scrolling on a 390 px wide phone screen | Passed |
+| The first CSV import records four receipts, the second skips all four | Passed |
+| Recording an expense leaves the entered balance unchanged | Passed |
+| Purchases of 5,000, 85,000 and 900,000 RSD give "fits", "wait" and "does not fit" (28 Dec 2026) | Passed |
+| Search finds an item, and the filter resets on tab change | Passed |
+| Excel export contains all 8 sheets | Passed |
+
+## 7. Known limitations
+- The forecast is an estimate from three months of spending. It does not predict price changes or unplanned costs.
+- The exchange rate is entered by hand.
+- A card payment that the bank has not booked yet can appear as a temporary difference.
+- Changes to entries have no history; an earlier state can be restored only from a backup.
+- The demo code contains the Serbian and English interface as two generated files. A single code base with translation files would be the next step if the demo were developed further.
