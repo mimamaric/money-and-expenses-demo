@@ -86,22 +86,12 @@ button {
   border: 1px solid var(--lineb);
   border-radius: 3px;
   padding: 3px 13px;
-  background: linear-gradient(
-    var(--b1),
-    var(--b2) 48%,
-    var(--b3) 52%,
-    var(--b4)
-  );
+  background: linear-gradient(var(--b1), var(--b2) 48%, var(--b3) 52%, var(--b4));
   box-shadow: inset 0 0 0 1px light-dark(#ffffffb0, #ffffff12);
   font-weight: 400;
 }
 button:hover {
-  background: linear-gradient(
-    var(--h1),
-    var(--h2) 48%,
-    var(--h3) 52%,
-    var(--h4)
-  );
+  background: linear-gradient(var(--h1), var(--h2) 48%, var(--h3) 52%, var(--h4));
   border-color: light-dark(#3c7fb1, #6fb3d9);
 }
 button:active {
@@ -201,10 +191,7 @@ input[type="checkbox"] {
 }
 
 header {
-  background: linear-gradient(
-    light-dark(#fdfefe, #26303a),
-    light-dark(#e6ebf0, #1c242c)
-  );
+  background: linear-gradient(light-dark(#fdfefe, #26303a), light-dark(#e6ebf0, #1c242c));
   border-bottom: 1px solid var(--line);
   border-top: 4px solid #0a7fb5;
 }
