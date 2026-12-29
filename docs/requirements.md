@@ -1,6 +1,6 @@
 # Requirements
 
-Version 1.9.1 · Product Owner: Mirjana Marić
+Version 1.10 · Product Owner: Mirjana Marić
 
 ## 1. Goal
 
@@ -90,6 +90,16 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 - A type that is in use can be deleted only by moving its items to another type.
 - Renaming and merging can be undone, because original entries are not rewritten.
 - The user decides which places are suggested in a new entry.
+
+### US-10 Track devices
+*As a user, I want to see what my devices cost after purchase and when their guarantee ends, so that I can plan and complain in time.*
+
+- A device has a purchase date, shop, price, optional longer warranty, note and a link to its documents.
+- The legal guarantee of two years is calculated from the purchase date.
+- The overview shows a reminder in the last 31 days, and the "Coming up" screen in the last 92 days.
+- Supplies and repairs are found by words, added from the history by hand, or removed. The purchase itself is never counted twice.
+- Adding or changing a device does not change any expense, total or balance.
+- A service reminder counts in the forecast. Supplies do not get their own forecast line, because they are already in the typical month.
 
 ## 3. Quality requirements
 

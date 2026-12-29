@@ -22,12 +22,12 @@
   --h2: light-dark(#dff1fb, #375063);
   --h3: light-dark(#c3e4f6, #2e4659);
   --h4: light-dark(#b0daf1, #294053);
-  --hf: 'Encode Sans Semi Condensed', 'Trebuchet MS', sans-serif;
+  --hf: "Encode Sans Semi Condensed", "Trebuchet MS", sans-serif;
 }
-:root[data-theme='light'] {
+:root[data-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme='dark'] {
+:root[data-theme="dark"] {
   color-scheme: dark;
 }
 * {
@@ -42,8 +42,8 @@ body {
   background: var(--page);
   color: var(--ink);
   font:
-    15px/1.5 'Segoe UI',
-    'Open Sans',
+    15px/1.5 "Segoe UI",
+    "Open Sans",
     system-ui,
     sans-serif;
   overflow-x: clip;
@@ -86,12 +86,22 @@ button {
   border: 1px solid var(--lineb);
   border-radius: 3px;
   padding: 3px 13px;
-  background: linear-gradient(var(--b1), var(--b2) 48%, var(--b3) 52%, var(--b4));
+  background: linear-gradient(
+    var(--b1),
+    var(--b2) 48%,
+    var(--b3) 52%,
+    var(--b4)
+  );
   box-shadow: inset 0 0 0 1px light-dark(#ffffffb0, #ffffff12);
   font-weight: 400;
 }
 button:hover {
-  background: linear-gradient(var(--h1), var(--h2) 48%, var(--h3) 52%, var(--h4));
+  background: linear-gradient(
+    var(--h1),
+    var(--h2) 48%,
+    var(--h3) 52%,
+    var(--h4)
+  );
   border-color: light-dark(#3c7fb1, #6fb3d9);
 }
 button:active {
@@ -138,7 +148,7 @@ input:focus,
 select:focus {
   border-color: light-dark(#3d7bad, #8cc8e8);
 }
-input[type='checkbox'] {
+input[type="checkbox"] {
   width: 16px;
   height: 16px;
   min-height: 0;
@@ -152,7 +162,7 @@ input[type='checkbox'] {
     min-height: 42px;
     font-size: 16px;
   }
-  input[type='checkbox'] {
+  input[type="checkbox"] {
     width: 22px;
     height: 22px;
   }
@@ -191,7 +201,10 @@ input[type='checkbox'] {
 }
 
 header {
-  background: linear-gradient(light-dark(#fdfefe, #26303a), light-dark(#e6ebf0, #1c242c));
+  background: linear-gradient(
+    light-dark(#fdfefe, #26303a),
+    light-dark(#e6ebf0, #1c242c)
+  );
   border-bottom: 1px solid var(--line);
   border-top: 4px solid #0a7fb5;
 }
@@ -308,14 +321,14 @@ nav button:hover {
   color: light-dark(#0a7fb5, #8fd3ee);
 }
 nav button + button::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 11px;
   height: 16px;
   border-left: 1px solid var(--line);
 }
-nav button[aria-selected='true'] {
+nav button[aria-selected="true"] {
   color: light-dark(#0a7fb5, #8fd3ee);
   border-bottom-color: light-dark(#0a7fb5, #4db6dd);
 }
@@ -406,7 +419,7 @@ details > summary {
   padding: 3px 10px;
 }
 .mnav h2 button:hover,
-.mnav h2 button[aria-expanded='true'] {
+.mnav h2 button[aria-expanded="true"] {
   background: var(--sel);
   border-color: var(--lineb);
 }
@@ -437,7 +450,7 @@ details > summary {
 .pik .gr button {
   padding: 6px 4px;
 }
-.pik .gr button[aria-pressed='true'] {
+.pik .gr button[aria-pressed="true"] {
   background: var(--c1);
   border-color: var(--c1);
   color: #fff;
@@ -653,11 +666,11 @@ dialog .blk {
 .f > label.d {
   flex-basis: 270px;
 }
-.f > label:has(input[type='date']) {
+.f > label:has(input[type="date"]) {
   flex-basis: 146px;
 }
 @media (pointer: coarse) {
-  .f > label:has(input[type='date']) {
+  .f > label:has(input[type="date"]) {
     flex-basis: 170px;
   }
   main .sif input,
@@ -698,6 +711,26 @@ dialog .blk {
     max-width: none;
   }
 }
+.sif.ure .li {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+.sif.ure .li > div:first-child {
+  max-width: none;
+}
+.sif.ure a {
+  flex: none;
+  padding-top: 4px;
+  color: light-dark(#0a7fb5, #8fd3ee);
+}
+@media (max-width: 600px) {
+  .sif.ure .li > div:first-child {
+    flex: 1 1 100%;
+  }
+  .sif.ure a {
+    padding: 6px 12px 0 0;
+  }
+}
 .sm3 {
   flex-wrap: wrap;
 }
@@ -717,7 +750,7 @@ dialog .blk {
   flex-wrap: wrap;
   gap: 6px;
 }
-.chips button[aria-pressed='true'] {
+.chips button[aria-pressed="true"] {
   background: var(--c1);
   border-color: var(--c1);
   color: #fff;
@@ -895,7 +928,7 @@ th.num {
   border-radius: 0 3px 3px 0;
   border-left: 0;
 }
-header .jez button[aria-pressed='true'] {
+header .jez button[aria-pressed="true"] {
   background: #2a6fb0;
   color: #fff;
   border-color: #2a6fb0;

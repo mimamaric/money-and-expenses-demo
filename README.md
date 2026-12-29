@@ -22,6 +22,7 @@ Expenses were tracked by hand in a spreadsheet. That took time, showed totals bu
 | No surprises | Yearly costs and family gifts are part of the forecast, with reminders |
 | Trust the numbers | Every balance entry is compared with recorded expenses, and the difference stays visible until it is resolved |
 | Gifts within a budget | Each item on a receipt can be a gift for a person and an occasion, and the plan shrinks accordingly |
+| Know what a device really costs | Price, supplies and repairs in one place, with a reminder before the guarantee ends |
 | Keep lists tidy | All codebooks are on one screen; places and types can be renamed or merged, and the change can be undone |
 | Save realistically | The savings plan starts from salary, a typical month and yearly costs |
 
@@ -56,7 +57,7 @@ Dates and amounts are generated relative to today, so the answers can differ sli
 |---|---|
 | [Requirements](docs/requirements.md) | Scope, user stories with acceptance criteria, key product decisions |
 | [Technical specification](docs/technical-specification.md) | Architecture, data model, business rules, security, testing, limitations |
-| [Changelog](CHANGELOG.md) | What changed in each version, from 1.0 to 1.9.1 |
+| [Changelog](CHANGELOG.md) | What changed in each version, from 1.0 to 1.10 |
 
 ## Roles
 

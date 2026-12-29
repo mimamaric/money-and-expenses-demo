@@ -1,6 +1,6 @@
 # Technical specification
 
-Version 1.9.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+Version 1.10. This is a shortened public version. Internal identifiers, folder names and account details are left out.
 
 ## 1. Real app and demo
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|
 | `mes/YYYY-MM` | All entries of one month, `{tx: {id: entry}}` |
 | `mejl/<id>` | One document per processed email or appointment; also proof that it was already handled |
-| `sif/...` | Codebooks: places, shops, item types, categories, rules, items with a chosen type, bills, accounts, balance checks, settings |
+| `sif/...` | Codebooks: places, shops, item types, categories, rules, items with a chosen type, bills, accounts, devices, balance checks, settings |
 
 Entries are grouped by month, so one read returns a whole month. A deleted entry keeps the value `null`, so that a repeated import does not bring it back.
 
@@ -146,6 +146,13 @@ When the price, account, currency or rate of a bill changes, the app asks from w
 ### 4.10 CSV import
 The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are detected automatically. Each receipt gets a permanent identifier from its date, time and company, so the same file can be imported again. A receipt is matched with an earlier entry by amount (up to 1 RSD), shop and date (up to 5 days).
 
+### 4.11 Devices
+- **Link to the purchase:** entry id and line number. That line is left out of later costs, because it is already the price.
+- **Later costs:** lines whose name contains one of the device's words, from the purchase date on, plus lines added by hand and payments of its service reminder. Any line can be removed.
+- **Deadline:** two years from purchase, or the warranty date if it is later.
+- **Service reminder:** a normal yearly bill with a link `ur` to the device, so the forecast needs no separate rule.
+- All of this is stored with the device. Expense entries are not changed.
+
 ## 5. Security and privacy
 - Only the owner can read and write the real database. The platform enforces this, not the page.
 - Passwords, card numbers and bank account numbers are not stored.
@@ -154,7 +161,7 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - Backups are checked for completeness before they replace an older copy.
 
 ## 6. Testing
-Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.9.1:
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.10:
 
 | Check | Result |
 |---|---|
@@ -167,7 +174,8 @@ Each release is checked with an automated browser script and then accepted by th
 | A gift marked on one item reduces the shared holiday plan by that item only | Passed |
 | A renamed place appears in earlier entries, and the old name can be restored | Passed |
 | A type in use is merged into another and can be split again | Passed |
-| Excel export contains all 11 sheets | Passed |
+| Device costs add up from recognised lines, and the purchase is not counted twice | Passed |
+| Excel export contains all 12 sheets | Passed |
 
 ## 7. Known limitations
 - The forecast is an estimate from three months of spending. It does not predict price changes or unplanned costs.

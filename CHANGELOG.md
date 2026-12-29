@@ -2,6 +2,14 @@
 
 Versions of the app that the demo follows. The demo leaves out features that depend on a private account, such as reading email.
 
+## 1.10 (29 Dec 2026)
+- New codebook: devices, with purchase date, price, deadline for returns and repairs, and a link to the documents folder.
+- The real cost of a device: price plus supplies and repairs found in the recorded expenses.
+- A reminder before the legal guarantee or warranty ends.
+- A service reminder for a device goes into yearly costs and the forecast.
+- A receipt scanned only for its warranty can be saved as a device without counting as an expense.
+- Excel export has a new sheet for devices.
+
 ## 1.9.1 (29 Dec 2026)
 - Places, shops and accounts are shown in two columns with shorter fields.
 - Bills open inside the codebooks screen instead of switching to another tab.
