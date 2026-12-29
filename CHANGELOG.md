@@ -2,7 +2,19 @@
 
 Versions of the app that the demo follows. The demo leaves out features that depend on a private account, such as reading email.
 
-## 1.8.1 (28 Dec 2026), stable version
+## 1.9.1 (29 Dec 2026)
+- Places, shops and accounts are shown in two columns with shorter fields.
+- Bills open inside the codebooks screen instead of switching to another tab.
+
+## 1.9 (29 Dec 2026)
+- A gift is chosen for each item on a receipt, together with the occasion.
+- The shared holiday budget also counts gifts recorded for a specific person.
+- All codebooks can be edited. New: places, shops, items with a chosen type, gifts and accounts.
+- Types and categories can be deleted; a type in use is merged into another, and this can be undone.
+- A new entry suggests the item type based on the place.
+- The same receipt received twice as a scan is recorded once. *(not in the demo)*
+
+## 1.8.1 (28 Dec 2026)
 - Clearer text when entering balances: no new entries, sum of accounts in different currencies, unresolved difference.
 
 ## 1.8 (28 Dec 2026)

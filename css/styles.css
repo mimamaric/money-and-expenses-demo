@@ -672,6 +672,46 @@ dialog .blk {
   color: var(--ink);
   margin-top: 3px;
 }
+.sif.me .li {
+  align-items: flex-start;
+  padding: 5px 0;
+  flex-wrap: nowrap;
+}
+.sif.me select {
+  flex: 1 1 150px;
+  max-width: 210px;
+}
+.sif.me .ck {
+  white-space: nowrap;
+  padding-top: 3px;
+}
+.sif.me .mut {
+  display: block;
+  line-height: 1.35;
+  padding-top: 2px;
+}
+@media (max-width: 600px) {
+  .sif.me .li {
+    flex-wrap: wrap;
+  }
+  .sif .sm3 > div:first-child {
+    max-width: none;
+  }
+}
+.sm3 {
+  flex-wrap: wrap;
+}
+.sm3 button {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .sm3 > div:first-child {
+    flex: 1 1 100% !important;
+  }
+  .sm3 select {
+    flex: 1 1 150px !important;
+  }
+}
 .chips {
   display: flex;
   flex-wrap: wrap;

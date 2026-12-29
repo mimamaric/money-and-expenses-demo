@@ -1,6 +1,6 @@
 # Requirements
 
-Version 1.8.1 · Product Owner: Mirjana Marić
+Version 1.9.1 · Product Owner: Mirjana Marić
 
 ## 1. Goal
 
@@ -65,7 +65,9 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 
 - A reminder appears 45 days ahead, or 90 days ahead for amounts from 20,000 RSD.
 - Yearly costs are part of the forecast and the savings plan.
-- A shared gift budget shrinks with every gift bought.
+- Each item on a receipt can be marked as a gift, with a person and an occasion chosen together.
+- A shared holiday budget shrinks with every gift for that occasion, whoever it is for.
+- A holiday gift does not count towards the same person's birthday.
 
 ### US-7 Decide how much to save
 *As a user, I want a realistic amount to set aside, so that I do not take it back the same month.*
@@ -79,6 +81,15 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 - Entries that wait for a decision are listed in one place.
 - An entry with an unknown amount is not counted until the amount is entered.
 - An estimated amount is counted, but stays highlighted until it is confirmed.
+
+### US-9 Maintain codebooks
+*As a user, I want to correct the lists the app offers, so that they stay short and meaningful.*
+
+- Places, shops, item types, categories, rules, gifts, accounts and bills are edited on one screen.
+- A renamed place also shows the new name in earlier entries, and two places with the same name become one.
+- A type that is in use can be deleted only by moving its items to another type.
+- Renaming and merging can be undone, because original entries are not rewritten.
+- The user decides which places are suggested in a new entry.
 
 ## 3. Quality requirements
 
@@ -97,6 +108,8 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 | Balances are entered by hand | Calculated automatically after each expense | A calculated balance looked like the real one and caused confusion when a card payment was not yet booked |
 | Unclear amounts wait for the user | Estimate and move on | One wrong guess lowers trust in every other number |
 | A receipt replaces the manual entry, and the old entry is kept but not counted | Delete the old entry | The change can be traced and corrected |
+| Renaming and merging are applied when data is shown | Rewrite all earlier entries | The original data stays intact and every change can be undone |
+| Person and occasion are chosen in one field | Two separate fields | One choice fewer, and a gift cannot be saved without an occasion |
 | Typical spending is the median of three full months | Average | One unusual month does not distort the forecast |
 | One-off and yearly costs are left out of the typical month | Include everything | Otherwise a single large purchase would repeat in every future month |
 | Current accounts share one difference | Track each account separately | Expenses do not record which of the current accounts was used |

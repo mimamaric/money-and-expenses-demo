@@ -1,6 +1,6 @@
 # Technical specification
 
-Version 1.8.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+Version 1.9.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
 
 ## 1. Real app and demo
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|
 | `mes/YYYY-MM` | All entries of one month, `{tx: {id: entry}}` |
 | `mejl/<id>` | One document per processed email or appointment; also proof that it was already handled |
-| `sif/...` | Codebooks: categories, item types, rules, shops, bills, accounts, balance checks, settings |
+| `sif/...` | Codebooks: places, shops, item types, categories, rules, items with a chosen type, bills, accounts, balance checks, settings |
 
 Entries are grouped by month, so one read returns a whole month. A deleted entry keeps the value `null`, so that a repeated import does not bring it back.
 
@@ -49,11 +49,12 @@ Entries are grouped by month, so one read returns a whole month. A deleted entry
 |---|---|
 | `d`, `h`, `t` | Date, time on the receipt, time of recording |
 | `v`, `f`, `p` | Displayed place, company name, shop |
-| `l` | Lines: amount `a`, item type `va`, name `n`, quantity `q` |
+| `l` | Lines: amount `a`, item type `va`, name `n`, quantity `q`, gift `za` and `po` |
 | `tip` | Empty for an expense, `u` for income, `p` for a transfer (`od` from, `u` to, `iz` amount) |
 | `r` | Account: `tekuci` current, `kes` cash, `stednja` savings, `devizni` foreign currency |
 | `s` | Source: receipt, email, calendar, automatic bill or manual |
 | `j`, `g` | One-off or yearly cost, left out of the monthly average |
+| `za`, `po` | Gift: person and occasion, stored with a line or with the whole entry. Without `po` it is a birthday. |
 | `pr` | Amount needs to be checked |
 | `um` | Earlier entries that this one replaces |
 | `pv` | Balance check to which the entry belongs |
@@ -130,7 +131,19 @@ Without a regular salary, the answer depends on how many days sooner the money w
 ### 4.7 Bills in euros and changed terms
 When the price, account, currency or rate of a bill changes, the app asks from when the change applies. From a date, the old bill is closed and a new one continues it, so earlier months stay as they were. A correction of a mistake applies to the whole period.
 
-### 4.8 CSV import
+### 4.8 Gifts
+- Every person is a yearly bill with a birthday and a planned amount. A holiday is one shared bill without a birth year.
+- Only the marked lines of a receipt count as gifts; the rest stay in their own categories.
+- A birthday gift is considered bought when at least half of the plan is spent within 60 days of the date.
+- A shared plan is reduced by every gift with that occasion, and only the remainder stays in the forecast.
+
+### 4.9 Codebooks
+- **Places:** a codebook row links the original name to a new name and a usual item type. A place is suggested if it has at least three entries, was used in the last year, or was switched on by the user.
+- **Merged types:** a deleted type that is in use keeps a link `u` to the type that replaces it. Removing the link restores it.
+- **Bills** are still recognised by the original name of a place, so renaming does not break them.
+- Types that the app or the daily job uses by key can be renamed but not deleted.
+
+### 4.10 CSV import
 The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are detected automatically. Each receipt gets a permanent identifier from its date, time and company, so the same file can be imported again. A receipt is matched with an earlier entry by amount (up to 1 RSD), shop and date (up to 5 days).
 
 ## 5. Security and privacy
@@ -141,7 +154,7 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - Backups are checked for completeness before they replace an older copy.
 
 ## 6. Testing
-Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.8.1:
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.9.1:
 
 | Check | Result |
 |---|---|
@@ -149,9 +162,12 @@ Each release is checked with an automated browser script and then accepted by th
 | No horizontal scrolling on a 390 px wide phone screen | Passed |
 | The first CSV import records four receipts, the second skips all four | Passed |
 | Recording an expense leaves the entered balance unchanged | Passed |
-| Purchases of 5,000, 85,000 and 900,000 RSD give "fits", "wait" and "does not fit" (28 Dec 2026) | Passed |
+| Purchases of 5,000, 85,000 and 900,000 RSD give "fits", "wait" and "does not fit" (29 Dec 2026) | Passed |
 | Search finds an item, and the filter resets on tab change | Passed |
-| Excel export contains all 8 sheets | Passed |
+| A gift marked on one item reduces the shared holiday plan by that item only | Passed |
+| A renamed place appears in earlier entries, and the old name can be restored | Passed |
+| A type in use is merged into another and can be split again | Passed |
+| Excel export contains all 11 sheets | Passed |
 
 ## 7. Known limitations
 - The forecast is an estimate from three months of spending. It does not predict price changes or unplanned costs.

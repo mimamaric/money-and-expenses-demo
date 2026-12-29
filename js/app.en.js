@@ -126,14 +126,26 @@ function appEn(LANG, DEMO) {
   /* ---------- classification ---------- */
   const obKurs = (o) => (o.r === 'devizni' ? 0 : o.ku) || S.sif.opste?.kurs || 117;
   function gradi() {
-    const vr = sif('vrste'),
-      av = sif('artvrste'),
+    const vr0 = sif('vrste'),
+      av0 = sif('artvrste'),
+      me = sif('mesta'),
+      spoj = (X) => (x) => {
+        for (let i = 0; i < 9 && X[x]?.u; i++) x = X[x].u;
+        return x;
+      },
+      rk = spoj(vr0),
+      rv = spoj(av0),
+      ziv = (X) => Object.fromEntries(Object.entries(X).filter(([, v]) => !v.u)),
+      vr = ziv(vr0),
+      av = Object.fromEntries(Object.entries(ziv(av0)).map(([k, v]) => [k, { ...v, k: rk(v.k) }])),
       ov = sif('artikli'),
       pra = Object.entries(sif('pravila'))
         .map(([id, p]) => ({ id, r: norm(p.r) + (/ $/.test(p.r) ? ' ' : ''), v: p.v }))
         .filter((p) => p.r)
         .sort((a, b) => b.r.length - a.r.length || (a.id < b.id ? -1 : 1)),
-      pro = Object.values(sif('prodavnice'));
+      pro = Object.entries(sif('prodavnice'))
+        .sort((a, b) => (b[0][0] === 'r') - (a[0][0] === 'r'))
+        .map((x) => x[1]);
     const c1 = {},
       c2 = {};
     const chain = (v) =>
@@ -144,25 +156,28 @@ function appEn(LANG, DEMO) {
             .replace(/["'„“”(),]/g, ' ')
             .replace(/ +/g, ' ') +
           ' ';
-        const p = pro.find((p) => x.includes(' ' + p.r));
-        return p
-          ? { n: p.n, v: p.v, s: p.s }
-          : {
-              n: String(v || '')
-                .split(/[,(]/)[0]
-                .slice(0, 34),
-              v: 'ostalo',
-            };
+        const p = pro.find((p) => x.includes(' ' + p.r)),
+          o = p
+            ? { n: p.n, v: rv(p.v), s: p.s }
+            : {
+                n: String(v || '')
+                  .split(/[,(]/)[0]
+                  .trim()
+                  .slice(0, 34),
+                v: 'ostalo',
+              },
+          q = me[norm(o.n)];
+        return { ...o, b: o.n, ...(q?.n ? { n: q.n } : {}), ...(q?.v ? { v: rv(q.v), s: 1 } : {}) };
       })());
     const art = (ime, v, va) =>
       (c2[ime + '|' + v + '|' + va] ??= (() => {
         const a = nart(ime);
-        if (ov[a]) return [ov[a], 'tvoj izbor'];
+        if (ov[a]) return [rv(ov[a]), 'tvoj izbor'];
         const x = ' ' + a + ' ',
           p = pra.find((p) => x.includes(' ' + p.r) || x.includes('/' + p.r) || x.includes('.' + p.r));
-        if (p) return [p.v, 'pravilo', p.id];
+        if (p) return [rv(p.v), 'pravilo', p.id];
         return [
-          va || chain(v).v,
+          rv(va) || chain(v).v,
           chain(v).s || (va && !/-ost$|^ostalo$/.test(va)) ? 'prodavnica' : 'pretpostavka',
         ];
       })());
@@ -171,16 +186,41 @@ function appEn(LANG, DEMO) {
     const dodaj = (id, t, src) => {
       if (!t) return;
       t = { ...t, id, src };
+      {
+        const m = t.v && !t.tip && chain(t.v);
+        if (m && m.n !== m.b && norm(m.b) === norm(t.v)) {
+          t.v0 = t.v;
+          t.v = m.n;
+        }
+      }
       T.push(t);
       if (t.tip || t.hold || t.skip) return;
       const c = chain(t.f || t.v).n;
       (t.l || []).forEach((l, i) => {
         const [va, kako, pi] = l.n
           ? art(l.n, t.f || t.v, l.va)
-          : [l.va || chain(t.f || t.v).v, l.va ? 'upis' : 'pretpostavka'];
-        const k = t.za && vr.pokloni ? 'pokloni' : l.k || av[va]?.k || 'ostalo',
-          g = t.za || t.g || t.j || vr[k]?.g === 'jed' ? 3 : vr[k]?.g === 'st' ? 1 : 2;
-        L.push({ d: t.d, m: t.d.slice(0, 7), v: t.v, c, a: l.a, q: l.q, n: l.n, va, k, g, kako, pi, t, i });
+          : [rv(l.va) || chain(t.f || t.v).v, l.va ? 'upis' : 'pretpostavka'];
+        const [za, po] = zaL(t, l),
+          k = za && vr.pokloni ? 'pokloni' : rk(l.k) || av[va]?.k || 'ostalo',
+          g = za || t.g || t.j || vr[k]?.g === 'jed' ? 3 : vr[k]?.g === 'st' ? 1 : 2;
+        L.push({
+          d: t.d,
+          m: t.d.slice(0, 7),
+          v: t.v,
+          c,
+          a: l.a,
+          q: l.q,
+          n: l.n,
+          va,
+          k,
+          g,
+          kako,
+          pi,
+          za,
+          po,
+          t,
+          i,
+        });
       });
     };
     const um = new Set(
@@ -195,6 +235,10 @@ function appEn(LANG, DEMO) {
     G = {
       vr,
       av,
+      vr0,
+      av0,
+      rv,
+      rk,
       T,
       L,
       chain,
@@ -202,7 +246,11 @@ function appEn(LANG, DEMO) {
       ob: Object.fromEntries(
         Object.entries(sif('obaveze')).map(([k, o]) => [
           k,
-          o.val === 'EUR' ? { ...o, iz: Math.round(o.ev * obKurs(o) * 100) / 100 } : o,
+          {
+            ...o,
+            va: rv(o.va),
+            ...(o.val === 'EUR' ? { iz: Math.round(o.ev * obKurs(o) * 100) / 100 } : {}),
+          },
         ]),
       ),
       rac: sif('racuni'),
@@ -210,13 +258,43 @@ function appEn(LANG, DEMO) {
       prov: sif('provere'),
     };
     G.mes = [...new Set(L.map((l) => l.m))].sort();
-    $('#mesta').innerHTML = [...new Set(L.map((l) => l.c))]
-      .sort()
-      .map((c) => `<option value="${esc(c)}">`)
+    /* places: name -> original names, number of entries, last date; places in use are suggested unless the user decides otherwise */
+    const M = {},
+      god = dPlus(danas(), -365);
+    for (const t of T) {
+      if (t.tip || t.hold || t.skip || !t.v) continue;
+      const c = chain(t.f || t.v),
+        m = (M[c.n] ??= { n: c.n, b: new Map(), br: 0, d: '', zi: 0 });
+      m.b.set(norm(c.b), c.b);
+      m.br++;
+      if (t.d > m.d) m.d = t.d;
+      if (t.s !== 'xl' && t.d > god) m.zi = 1;
+    }
+    for (const [k, q] of Object.entries(me))
+      if (q.n || q.p) {
+        const n = q.n || q.i;
+        if (n) (M[n] ??= { n, b: new Map(), br: 0, d: '', zi: 0 }).b.set(k, q.i || n);
+      }
+    G.mesta = Object.values(M)
+      .map((m) => {
+        const q = [...m.b.keys()].map((k) => me[k]).filter(Boolean);
+        return {
+          ...m,
+          b: [...m.b],
+          v: q.find((x) => x.v)?.v || '',
+          po: q.some((x) => x.x) ? false : q.some((x) => x.p) || m.br > 2 || !!m.zi,
+        };
+      })
+      .sort((a, b) => a.n.localeCompare(b.n, 'sr-Latn'));
+    $('#mesta').innerHTML = G.mesta
+      .filter((m) => m.po)
+      .map((m) => `<option value="${esc(m.n)}">`)
       .join('');
   }
-  const kN = (k) => G.vr[k]?.n || k,
-    vN = (v) => G.av[v]?.n || v;
+  const kN = (k) => G.vr[G.rk(k)]?.n || k,
+    vN = (v) => G.av[G.rv(v)]?.n || v;
+  /* a place can be renamed in the codebook; bills are still recognised by the original name */
+  const imeT = (t) => norm(t.v0 ? t.v0 + ' ' + t.v : t.v);
   /* ---------- forecast ---------- */
   const puni = (m) => {
     const o = [];
@@ -290,7 +368,7 @@ function appEn(LANG, DEMO) {
   function obaveze(m) {
     const tx = G.T.filter((t) => !t.tip && !t.skip && !t.hold && t.d.slice(0, 7) === m).map((t) => ({
         t,
-        n: norm(t.v),
+        n: imeT(t),
         a: sum(t.l || [], (l) => l.a),
       })),
       O = obUmesecu(m).map((o) => ({ ...o, tx: null })),
@@ -515,22 +593,30 @@ function appEn(LANG, DEMO) {
     return out;
   }
   /* ---------- yearly cost reminders ---------- */
-  /* gift: the bill and the expense share the field za (a person, or ng = New Year) */
+  /* gift: za = person (or ng = shared for New Year), po = occasion; without po it is a birthday. Stored with the line, in older entries with the whole receipt */
+  const zaL = (t, l) => (l?.za ? [l.za, l.po] : t.za ? [t.za, t.po] : []);
+  const pokL = (o, t) =>
+    t.tip || t.skip || t.hold
+      ? []
+      : (t.l || []).filter((l) => {
+          const [z, p] = zaL(t, l);
+          return zbirna(o) ? z === o.za || p === o.za : z === o.za && !p;
+        });
   const odgovara = (o, t) =>
     o.za
-      ? !t.tip && !t.skip && !t.hold && t.za === o.za
+      ? pokL(o, t).length > 0
       : !t.tip &&
         !t.skip &&
         !t.hold &&
         String(o.kw || o.n)
           .split('|')
-          .some((w) => norm(w) && norm(t.v).includes(norm(w))) &&
+          .some((w) => norm(w) && imeT(t).includes(norm(w))) &&
         ((a) => a > o.iz * 0.22 && a < o.iz * 1.7)(sum(t.l || [], (l) => l.a));
   const rok = (o, m) => m + '-' + pad(Math.min(o.dan, brDana(m)));
   const kupljeno = (o, m) =>
     sum(
       G.T.filter((t) => Math.abs(Date.parse(t.d) - Date.parse(rok(o, m))) <= 60 * 864e5 && odgovara(o, t)),
-      (t) => sum(t.l || [], (l) => l.a),
+      (t) => sum(pokL(o, t), (l) => l.a),
     );
   const zbirna = (o) => o.za && !o.rg,
     ostatak = (o, m) => {
@@ -597,10 +683,57 @@ function appEn(LANG, DEMO) {
             : n === 1
               ? 'tomorrow'
               : 'in ' + dnR(n);
-  const za1 = (z) => {
-    const o = Object.values(G.ob).find((o) => o.za === z);
-    return o && (o.ime || o.n);
+  const za1 = (z, p) => {
+    const f = (z) => Object.values(G.ob).find((o) => o.za === z),
+      o = f(z),
+      q = p && f(p);
+    return o && (o.ime || o.n) + (q ? ', ' + pril(q) : '');
   };
+  const pril = (o) => String(o.ime || o.n).split(',')[0];
+  const zaTxt = (t) =>
+    [
+      ...new Set(
+        (t.l || [])
+          .map((l) => zaL(t, l))
+          .filter((x) => x[0])
+          .map((x) => za1(...x))
+          .filter(Boolean),
+      ),
+    ].join('; ');
+  /* gift choice: person and occasion in one field, value is za|po */
+  const opsPok = (iz, d, prvo) => {
+      const O = Object.values(G.ob).filter((o) => o.za && stanjeOb(o) !== 'bivsa'),
+        Z = O.filter(zbirna),
+        R = O.filter((o) => !zbirna(o)).sort((a, b) => (a.ime || a.n).localeCompare(b.ime || b.n, 'sr-Latn')),
+        op = (v, n) => `<option value="${esc(v)}"${v === iz ? ' selected' : ''}>${esc(n)}</option>`,
+        bl = (o) =>
+          [-1, 0, 1].some(
+            (k) =>
+              Math.abs(Date.parse(rok(o, +d.slice(0, 4) + k + '-' + pad(o.mes))) - Date.parse(d)) <=
+              60 * 864e5,
+          ),
+        gz = Z.map((o) => [
+          bl(o) ? 0 : 2,
+          `<optgroup label="${esc(pril(o))}">${op(o.za, o.ime || o.n)}${R.map((x) => op(x.za + '|' + o.za, (x.ime || x.n) + ', ' + pril(o))).join('')}</optgroup>`,
+        ]),
+        gr = [
+          1,
+          `<optgroup label="Birthday">${R.map((x) => op(x.za, (x.ime || x.n) + ', birthday')).join('')}</optgroup>`,
+        ];
+      return (
+        (prvo || '') +
+        op('', 'not a gift') +
+        [...gz, gr]
+          .sort((a, b) => a[0] - b[0])
+          .map((x) => x[1])
+          .join('')
+      );
+    },
+    pokV = (x) => (x[0] ? x.filter(Boolean).join('|') : ''),
+    pokP = (v) => {
+      const [za, po] = v.split('|');
+      return za ? { za, ...(po ? { po } : {}) } : {};
+    };
   /* ---------- savings ---------- */
   /* history: salaries carry the flag pl; transfers to and from savings are type p */
   function istStednje() {
@@ -869,6 +1002,20 @@ function appEn(LANG, DEMO) {
     !t.skip &&
     !t.hold &&
     (!!t.pr || (t.pr === undefined && (t.s === 'ob' || t.s === 'mejl') && promOb(t)));
+  const spisakOb = () =>
+    `<div class="row sp"><h2>Regular and yearly bills</h2><button data-ob="">Add</button></div>${((O) => {
+      const red = ([id, o]) =>
+          `<button class="tx${o.pr && stanjeOb(o) !== 'bivsa' ? ' prom' : ''}" data-ob="${id}"><span>${esc(o.n)}<small>${o.pr ? 'varying amount · ' : ''}${o.mes ? 'once a year, ' + ML[o.mes - 1] : o.ned ? o.ned + '× a week at ' + f0(o.iz) + (o.r === 'kes' ? ', cash' : '') : 'monthly, day ' + o.dan + (o.r === 'kes' ? ', cash' : o.r === 'devizni' ? ', foreign currency account' : '')}${o.auto ? ' · recorded automatically' : o.r === 'kes' ? ' · recorded by hand' : ''}${o.val === 'EUR' && o.r !== 'devizni' ? ' · rate ' + f2(obKurs(o)) : ''}${stanjeOb(o) === 'buduca' ? ' · valid from ' + dOb(o.poc) : ''}${o.do ? ' · valid until ' + dOb(o.do) : ''}</small></span><span class="num">${o.val === 'EUR' ? eur(o.ev) + `<small>${f0(o.iz)} RSD</small>` : f0(o.iz * (o.ned ? (o.ned * 52) / 12 - (o.manje || 0) : 1))}</span></button>`,
+        B = O.filter((x) => stanjeOb(x[1]) === 'bivsa');
+      return (
+        O.filter((x) => stanjeOb(x[1]) !== 'bivsa')
+          .map(red)
+          .join('') +
+        (B.length
+          ? `<details style="padding-top:10px"><summary>Bills no longer valid (${B.length})</summary>${B.map(red).join('')}</details>`
+          : '')
+      );
+    })(Object.entries(G.ob).sort((a, b) => (a[1].mes || 0) - (b[1].mes || 0) || a[1].dan - b[1].dan))}`;
   const zaProveru = () => G.T.filter((t) => !t.tip && (t.hold || ceka(t) || (t.skip && !t.dup)));
   const V = {
     pregled() {
@@ -1025,7 +1172,7 @@ function appEn(LANG, DEMO) {
               ck = ceka(t);
             return (
               h +
-              `<button class="tx${ck ? ' prom' : ''}" data-tx="${esc(t.id)}"><span>${esc(t.v)}${t.o ? ' · ' + esc(t.o) : ''}<small>${esc([...new Set(l.map((x) => kN(x.k)))].join(', '))}${l.length > 1 && l[0].n ? ` · ${l.length} items` : l[0].n ? ' · ' + esc(l[0].n) : ''}${t.r === 'kes' ? ' · cash' : t.r === 'devizni' ? ' · foreign currency account' : ''}${t.ev ? ' · ' + eur(t.ev) : ''}${t.j ? ' · one-off' : t.g ? ' · yearly' : ''}${t.s === 'kal' ? ' · from calendar' : t.s === 'mejl' ? ' · from email' : t.s === 'ob' ? ' · automatic' : ''}${t.za && za1(t.za) ? ' · for: ' + esc(za1(t.za)) : ''}${ck ? ' · check the amount' : promOb(t) ? ' · varying amount' : ''}</small></span><span class="num">${f2(sum(l, (x) => x.a))}</span></button>`
+              `<button class="tx${ck ? ' prom' : ''}" data-tx="${esc(t.id)}"><span>${esc(t.v)}${t.o ? ' · ' + esc(t.o) : ''}<small>${esc([...new Set(l.map((x) => kN(x.k)))].join(', '))}${l.length > 1 && l[0].n ? ` · ${l.length} items` : l[0].n ? ' · ' + esc(l[0].n) : ''}${t.r === 'kes' ? ' · cash' : t.r === 'devizni' ? ' · foreign currency account' : ''}${t.ev ? ' · ' + eur(t.ev) : ''}${t.j ? ' · one-off' : t.g ? ' · yearly' : ''}${t.s === 'kal' ? ' · from calendar' : t.s === 'mejl' ? ' · from email' : t.s === 'ob' ? ' · automatic' : ''}${zaTxt(t) ? ' · for: ' + esc(zaTxt(t)) : ''}${ck ? ' · check the amount' : promOb(t) ? ' · varying amount' : ''}</small></span><span class="num">${f2(sum(l, (x) => x.a))}</span></button>`
             );
           })
           .join('') +
@@ -1212,7 +1359,7 @@ function appEn(LANG, DEMO) {
           .map(([id, o]) => {
             const y = +danas().slice(0, 4),
               d = [y, y + 1].map((g) => rok(o, g + '-' + pad(o.mes))).find((d) => d >= danas()),
-              D = G.T.filter((t) => t.za === o.za && !t.tip && !t.skip && !t.hold && t.l),
+              D = G.T.filter((t) => odgovara(o, t)),
               zad = D[0];
             return {
               id,
@@ -1223,7 +1370,7 @@ function appEn(LANG, DEMO) {
               za: zad
                 ? sum(
                     D.filter((t) => dRaz(t.d, zad.d) < 60),
-                    (t) => sum(t.l, (l) => l.a),
+                    (t) => sum(pokL(o, t), (l) => l.a),
                   )
                 : 0,
             };
@@ -1255,14 +1402,14 @@ function appEn(LANG, DEMO) {
         P = predlozi(),
         M = [...new Set(R.map((x) => x.m))];
       if (!p)
-        return `<h2>Coming up</h2><p style="margin:12px 0">No yearly costs.</p><button data-obg>Add expense</button>`;
+        return `<h2>Coming up</h2><p style="margin:12px 0">No yearly costs.</p><button data-obg>Add a cost</button>`;
       return `<section class="hero"><div><p class="mut">Next up</p><p class="big" style="font-size:clamp(30px,5vw,44px)">${esc(p.o.n)}</p><p style="margin-top:10px">${dIme(p.d)}, <b>${zaKad(p.n)}</b>, ${f0(p.o.iz)} RSD</p></div><div><div class="stats" style="margin:0 0 10px"><div><span class="mut">Next 12 months</span><b>${f0(uk)}</b></div><div><span class="mut">To set aside monthly</span><b>${f0(uk / 12)}</b></div></div><p class="mut sm">${po > 0 ? `On the current plan the money lasts until ${dIme(kr)} . After that comes another ${f0(po)} RSD of these costs.` : 'All of these are already in the forecast.'}</p></div></section>
   ${M.map((m) => {
     const x = R.filter((x) => x.m === m);
     return `<div class="blk"><div class="row sp" style="border-bottom:1px solid var(--line);padding-bottom:6px"><h2 style="margin:0">${mIme(m)}</h2><span class="num mut">${x.length > 1 ? f0(sum(x, (x) => x.o.iz)) : ''}</span></div>${x.map((x) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 200px"><b>${esc(x.o.n)}</b><br><span class="mut sm">${dIme(x.d)}, ${zaKad(x.n)}${x.pro ? ' · last paid ' + dIme(x.pro.d) : ''}${kupTxt(x.o)}</span></div><b class="num">${f0(x.o.iz)}</b><button data-ob="${esc(x.id)}">Edit</button>${x.n <= 31 || x.o.kup ? `<button data-platig="${esc(x.id)}">${x.o.za ? 'Record a gift' : 'Paid'}</button>` : ''}${x.o.kup ? `<button data-pres="${esc(x.id)}|${x.m}">That is all</button>` : x.n <= 0 ? `<button data-pres="${esc(x.id)}|${x.m}">Skip</button>` : ''}</div>`).join('')}</div>`;
   }).join('')}
   ${P.length ? `<div class="blk"><h2>From history, no reminder yet</h2><p class="mut sm">Marked as yearly costs. Add the ones that repeat.</p>${P.map((t) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 200px">${esc(t.v)}<br><span class="mut sm">${dIme(t.d)}</span></div><span class="num">${f0(sum(t.l || [], (l) => l.a))}</span><button data-pred="${esc(t.id)}">Add</button><button data-bezp="${esc(t.id)}">Not needed</button></div>`).join('')}</div>` : ''}
-  <button data-obg>Add expense</button>`;
+  <button data-obg>Add a cost</button>`;
     },
     forecast() {
       const A = trajanje(false),
@@ -1326,71 +1473,142 @@ function appEn(LANG, DEMO) {
     provere(),
   )}
   <div class="blk"><h2>Export</h2><p class="mut" style="margin-bottom:10px">All expenses, items, codebooks and balances in one Excel file.</p><button data-izvoz>Download Excel</button></div></div>
-  <div class="blk"><div class="row sp"><h2>Regular and yearly bills</h2><button data-ob="">Add</button></div>${((
-    O,
-  ) => {
-    const red = ([id, o]) =>
-        `<button class="tx${o.pr && stanjeOb(o) !== 'bivsa' ? ' prom' : ''}" data-ob="${id}"><span>${esc(o.n)}<small>${o.pr ? 'varying amount · ' : ''}${o.mes ? 'once a year, ' + ML[o.mes - 1] : o.ned ? o.ned + '× a week at ' + f0(o.iz) + (o.r === 'kes' ? ', cash' : '') : 'monthly, day ' + o.dan + (o.r === 'kes' ? ', cash' : o.r === 'devizni' ? ', foreign currency account' : '')}${o.auto ? ' · recorded automatically' : o.r === 'kes' ? ' · recorded by hand' : ''}${o.val === 'EUR' && o.r !== 'devizni' ? ' · rate ' + f2(obKurs(o)) : ''}${stanjeOb(o) === 'buduca' ? ' · valid from ' + dOb(o.poc) : ''}${o.do ? ' · valid until ' + dOb(o.do) : ''}</small></span><span class="num">${o.val === 'EUR' ? eur(o.ev) + `<small>${f0(o.iz)} RSD</small>` : f0(o.iz * (o.ned ? (o.ned * 52) / 12 - (o.manje || 0) : 1))}</span></button>`,
-      B = O.filter((x) => stanjeOb(x[1]) === 'bivsa');
-    return (
-      O.filter((x) => stanjeOb(x[1]) !== 'bivsa')
-        .map(red)
-        .join('') +
-      (B.length
-        ? `<details style="padding-top:10px"><summary>Bills no longer valid (${B.length})</summary>${B.map(red).join('')}</details>`
-        : '')
-    );
-  })(
-    Object.entries(G.ob).sort((a, b) => (a[1].mes || 0) - (b[1].mes || 0) || a[1].dan - b[1].dan),
-  )}</div></div>`;
+  <div class="blk">${spisakOb()}</div></div>`;
     },
     sifarnici() {
-      const up = upotreba(),
-        pr = Object.entries(sif('pravila')),
-        q = norm(S.sq || '');
-      return `<div class="blk"><div class="row sp"><h2>Expense categories</h2><button data-nvt>Add</button></div><div class="sif">${Object.entries(
-        G.vr,
-      )
-        .sort((a, b) => a[1].n.localeCompare(b[1].n, 'sr-Latn'))
-        .map(
-          ([k, v]) =>
-            `<div class="li"><div><input data-vtn="${k}" value="${esc(v.n)}" aria-label="Category name"></div><select data-vtg="${k}" aria-label="Group">${[
-              ['st', 'Fixed'],
-              ['pr', 'Variable'],
-              ['jed', 'One-off'],
-            ]
-              .map(([a, b]) => `<option value="${a}"${v.g === a ? ' selected' : ''}>${b}</option>`)
-              .join('')}</select></div>`,
-        )
-        .join('')}</div></div>
-  <div class="blk"><div class="row sp"><h2>Item types</h2><button data-nva>Add</button></div><p class="mut" style="margin-bottom:8px">Sorted by the category they belong to.</p><div class="sif av">${Object.entries(
-    G.av,
-  )
-    .sort(
-      (a, b) => kN(a[1].k).localeCompare(kN(b[1].k), 'sr-Latn') || a[1].n.localeCompare(b[1].n, 'sr-Latn'),
-    )
-    .map(
-      ([k, v]) =>
-        `<div class="li"><div><input data-van="${k}" value="${esc(v.n)}" aria-label="Item type name"></div><select data-vak="${k}" aria-label="Expense category">${ops(G.vr, v.k)}</select></div>`,
-    )
-    .join('')}</div></div>
-  <div class="blk"><h2>Recognition rules</h2><p class="mut">An item gets this type when a word in its name starts like this. Longer rules win.</p><form id="fpr" class="f"><label class="s">Word<input id="prr" required placeholder="e.g. appl"></label><label>Item type<select id="prv">${opsVa('')}</select></label><button class="p dod">Add rule</button></form><div class="f"><label>Search rules<input id="sq" value="${esc(S.sq || '')}"></label></div>${pr
-    .filter(([, p]) => !q || norm(p.r + ' ' + vN(p.v)).includes(q))
-    .slice(0, q ? 200 : 20)
-    .map(
-      ([id, p]) =>
-        `<div class="li"><div>${esc(p.r)} <span class="mut">→ ${esc(vN(p.v))} → ${esc(kN(G.av[p.v]?.k))} · ${up[id]?.size ? 'in use, items: ' + up[id].size : 'not used yet'}</span></div><button data-dpr="${id}">Delete</button></div>`,
-    )
-    .join(
-      '',
-    )}${q ? '' : `<p class="mut sm" style="padding-top:10px">${pr.length} rules in total. Type a word to find the others.</p>`}</div>`;
+      const q = norm(S.sq || ''),
+        sf = S.sf || 'mesta',
+        lok = (a, b) => a.localeCompare(b, 'sr-Latn'),
+        tr = (p = '') =>
+          `<div class="f"><label>Search<input id="sq" value="${esc(S.sq || '')}" placeholder="${p}"></label></div>`,
+        jos = (n, k) =>
+          n > k
+            ? `<p class="mut sm" style="padding-top:10px">Showing ${k} od ${n}. Type a word to find the others.</p>`
+            : n
+              ? ''
+              : '<p class="mut">Nothing matches this search.</p>',
+        spojene = (X, N, d) => {
+          const E = Object.entries(X).filter(([, v]) => v.u);
+          return E.length
+            ? `<details style="margin-top:12px"><summary>Merged types (${E.length})</summary>${E.map(([k, v]) => `<div class="li"><div>${esc(v.n)} <span class="mut">→ ${esc(N(v.u))}</span></div><button ${d}="${esc(k)}">Split</button></div>`).join('')}</details>`
+            : '';
+        };
+      const D = {
+        mesta() {
+          const A = G.mesta.filter(
+              (m) =>
+                (S.sva || m.po || q) && (!q || norm(m.n + ' ' + m.b.map((x) => x[1]).join(' ')).includes(q)),
+            ),
+            P = A.slice(0, q ? 200 : 60);
+          return `<div class="row sp"><h2>Places</h2><button data-nme>Add</button></div><p class="mut">Names suggested in the “Place or description” field. A new name also applies to earlier entries, and two places with the same name become one.</p>${tr('e.g. fuel')}<div class="chips" style="margin-bottom:8px"><button data-sva="" aria-pressed="${!S.sva}">Suggested (${G.mesta.filter((m) => m.po).length})</button><button data-sva="1" aria-pressed="${!!S.sva}">All places (${G.mesta.length})</button></div><div class="sif av me">${P.map(
+            (m) =>
+              `<div class="li sm3"><div><input data-men="${esc(m.n)}" value="${esc(m.n)}" aria-label="Place name"><span class="mut sm">${m.br ? `entries: ${m.br}, last ${dIme(m.d)}` : 'not used yet'}${
+                m.b.length > 1 || m.b[0][1] !== m.n
+                  ? ` · earlier: ${esc(
+                      m.b
+                        .map((x) => x[1])
+                        .filter((x) => x !== m.n)
+                        .join(', '),
+                    )} <button class="l sm" data-mer="${esc(m.n)}">Restore names</button>`
+                  : ''
+              }</span></div><select data-mev="${esc(m.n)}" aria-label="Usual item type"><option value="">${((v) => (v && v !== 'ostalo' ? esc(vN(v)) + ' (shop)' : 'no usual type'))(m.v ? '' : G.chain(m.b[0][1]).v)}</option>${opsVa(m.v ? G.rv(m.v) : ' ')}</select><label class="ck" style="flex:none;font-weight:400"><input type="checkbox" data-mep="${esc(m.n)}"${m.po ? ' checked' : ''}> suggested</label></div>`,
+          ).join('')}</div>${jos(A.length, P.length)}`;
+        },
+        prod() {
+          const E = Object.entries(sif('prodavnice'))
+              .filter(([, p]) => !q || norm(p.r + ' ' + p.n + ' ' + vN(p.v)).includes(q))
+              .sort((a, b) => lok(a[1].n, b[1].n)),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Shops on receipts</h2><p class="mut">When the company name on a receipt contains this word, the receipt gets the shop name, and items without a rule get its type.</p><form id="fpo" class="f"><label class="s">Word in the company name<input id="por" required placeholder="e.g. lipa"></label><label class="s">Shop name<input id="pon" required></label><label>Item type<select id="pov">${opsVa('ostalo')}</select></label><button class="p dod">Add</button></form>${tr('e.g. iris')}<div class="sif av me">${P.map(([k, p]) => `<div class="li sm3"><div><input data-pon="${esc(k)}" value="${esc(p.n)}" aria-label="Shop name"><span class="mut sm">word: ${esc(p.r)}</span></div><select data-pov="${esc(k)}" aria-label="Item type">${opsVa(G.rv(p.v))}</select><button class="l" data-pod="${esc(k)}">Delete</button></div>`).join('')}</div>${jos(E.length, P.length)}`;
+        },
+        avr() {
+          return `<div class="row sp"><h2>Item types</h2><button data-nva>Add</button></div><p class="mut" style="margin-bottom:8px">Sorted by the category they belong to.</p><div class="sif av">${Object.entries(
+            G.av,
+          )
+            .sort((a, b) => lok(kN(a[1].k), kN(b[1].k)) || lok(a[1].n, b[1].n))
+            .map(
+              ([k, v]) =>
+                `<div class="li"><div><input data-van="${k}" value="${esc(v.n)}" aria-label="Item type name"></div><select data-vak="${k}" aria-label="Expense category">${ops(G.vr, v.k)}</select>${brV('avr', k)}</div>`,
+            )
+            .join('')}</div>${spojene(G.av0, vN, 'data-sav')}`;
+        },
+        vrt() {
+          return `<div class="row sp"><h2>Expense categories</h2><button data-nvt>Add</button></div><div class="sif av">${Object.entries(
+            G.vr,
+          )
+            .sort((a, b) => lok(a[1].n, b[1].n))
+            .map(
+              ([k, v]) =>
+                `<div class="li"><div><input data-vtn="${k}" value="${esc(v.n)}" aria-label="Category name"></div><select data-vtg="${k}" aria-label="Group">${[
+                  ['st', 'Fixed'],
+                  ['pr', 'Variable'],
+                  ['jed', 'One-off'],
+                ]
+                  .map(([a, b]) => `<option value="${a}"${v.g === a ? ' selected' : ''}>${b}</option>`)
+                  .join('')}</select>${brV('vrt', k)}</div>`,
+            )
+            .join('')}</div>${spojene(G.vr0, kN, 'data-svt')}`;
+        },
+        pra() {
+          const up = upotreba(),
+            E = Object.entries(sif('pravila')).filter(([, p]) => !q || norm(p.r + ' ' + vN(p.v)).includes(q)),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Recognition rules</h2><p class="mut">An item gets this type when a word in its name starts like this. Longer rules win.</p><form id="fpr" class="f"><label class="s">Word<input id="prr" required placeholder="e.g. appl"></label><label>Item type<select id="prv">${opsVa('')}</select></label><button class="p dod">Add rule</button></form>${tr()}${P.map(([id, p]) => `<div class="li"><div>${esc(p.r)} <span class="mut">→ ${esc(vN(p.v))} → ${esc(kN(G.av[G.rv(p.v)]?.k))} · ${up[id]?.size ? 'in use, items: ' + up[id].size : 'not used yet'}</span></div><button data-dpr="${id}">Delete</button></div>`).join('')}${jos(E.length, P.length)}`;
+        },
+        art() {
+          const E = Object.entries(sif('artikli'))
+              .filter(([k, v]) => !q || norm(k + ' ' + vN(v)).includes(q))
+              .sort((a, b) => lok(a[0], b[0])),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Items with a type you chose</h2><p class="mut">These items have a type you chose yourself, which overrides the rules. If you delete the choice, the rules apply again and earlier totals can change.</p>${tr()}${P.map(([k, v]) => `<div class="li sm3"><div style="flex:1 1 200px">${esc(k)}</div><select data-ov="${esc(k)}" style="flex:0 1 230px;width:auto" aria-label="Item type">${opsVa(G.rv(v))}</select><button data-dov="${esc(k)}">Delete</button></div>`).join('')}${jos(E.length, P.length)}`;
+        },
+        oso() {
+          return `<div class="row sp"><h2>Gifts</h2><button data-npok>Add a person</button></div><p class="mut">People and occasions offered in the “Gift for” field, with the yearly plan.</p>${Object.entries(
+            G.ob,
+          )
+            .filter(([, o]) => o.za)
+            .sort((a, b) => a[1].mes - b[1].mes || a[1].dan - b[1].dan)
+            .map(
+              ([id, o]) =>
+                `<div class="li"><div>${esc(o.ime || o.n)}<br><span class="mut sm">${zbirna(o) ? 'shared plan' : 'birthday'}, ${o.dan} ${ML[o.mes - 1]}</span></div><b class="num">${f0(o.iz)}</b><button data-ob="${esc(id)}">Edit</button></div>`,
+            )
+            .join('')}`;
+        },
+        oba() {
+          return spisakOb();
+        },
+        rac() {
+          return `<div class="row sp"><h2>Accounts</h2><button data-nrc>Add</button></div><p class="mut">Balances change through “Enter balances”. Set a closed account to zero there.</p><div class="sif av" style="margin-top:8px">${Object.entries(
+            G.rac,
+          )
+            .sort((a, b) => a[1].r - b[1].r)
+            .map(
+              ([k, r]) =>
+                `<div class="li"><div><input data-rcn="${esc(k)}" value="${esc(r.n)}" aria-label="Account name"></div><span class="mut">${PO[r.p]}, ${r.val}</span></div>`,
+            )
+            .join('')}</div>`;
+        },
+      };
+      return `<div class="chips" style="margin-bottom:14px" role="group" aria-label="Codebooks">${[
+        ['mesta', 'Places'],
+        ['prod', 'Shops'],
+        ['avr', 'Item types'],
+        ['vrt', 'Expense categories'],
+        ['pra', 'Rules'],
+        ['art', 'Items'],
+        ['oso', 'Gifts'],
+        ['rac', 'Accounts'],
+        ['oba', 'Bills'],
+      ]
+        .map(([k, n]) => `<button data-sf="${k}" aria-pressed="${k === sf}">${n}</button>`)
+        .join('')}</div><div class="blk">${D[sf]()}</div>`;
     },
     provera() {
       const Z = zaProveru();
       return `<h2>To review</h2><p class="mut">Entries marked “not counted” stay out of the totals until you decide.</p>${
         Z.map((t) => {
           const a = sum(t.l || [], (l) => l.a);
-          return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 260px">${esc(t.v)} · ${dIme(t.d)}<br><span class="mut sm">${t.skip ? esc(t.n || 'Amount missing from the email') : t.hold ? 'Not counted. ' + esc(t.n || '') : esc(t.n || 'Estimated amount or type')} ${t.l?.length ? '· ' + esc([...new Set(t.l.map((l) => kN(G.av[l.n ? G.art(l.n, t.f || t.v, l.va)[0] : l.va]?.k)))].join(', ')) : ''}</span></div><b class="num">${a ? f2(a) : ''}</b>${t.hold ? `${t.zam ? `<button data-hz="${esc(t.id)}">Replace the earlier entry</button>` : ''}<button data-ha="${esc(t.id)}">Add</button><button data-hd="${esc(t.id)}">Dismiss</button>` : t.skip ? `<button data-tx="${esc(t.id)}">Enter amount</button><button data-hd="${esc(t.id)}">Dismiss</button>` : `<button data-tx="${esc(t.id)}">Edit</button><button data-ok="${esc(t.id)}">Looks right</button>`}</div>`;
+          return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 260px">${esc(t.v)} · ${dIme(t.d)}<br><span class="mut sm">${t.skip ? esc(t.n || 'Amount missing from the email') : t.hold ? 'Not counted. ' + esc(t.n || '') : esc(t.n || 'Estimated amount or type')} ${t.l?.length ? '· ' + esc([...new Set(t.l.map((l) => kN(G.av[l.n ? G.art(l.n, t.f || t.v, l.va)[0] : G.rv(l.va)]?.k)))].join(', ')) : ''}</span></div><b class="num">${a ? f2(a) : ''}</b>${t.hold ? `${t.zam ? `<button data-hz="${esc(t.id)}">Replace the earlier entry</button>` : ''}<button data-ha="${esc(t.id)}">Add</button><button data-hd="${esc(t.id)}">Dismiss</button>` : t.skip ? `<button data-tx="${esc(t.id)}">Enter amount</button><button data-hd="${esc(t.id)}">Dismiss</button>` : `<button data-tx="${esc(t.id)}">Edit</button><button data-ok="${esc(t.id)}">Looks right</button>`}</div>`;
         }).join('') || '<p>Nothing to review.</p>'
       }`;
     },
@@ -1510,26 +1728,19 @@ function appEn(LANG, DEMO) {
     }
   <div class="f"><label>Entry type<select id="utip"${n ? '' : ' disabled'}><option value="t">Expense</option><option value="u"${tip === 'u' ? ' selected' : ''}>Income</option><option value="p"${tip === 'p' ? ' selected' : ''}>Transfer</option></select></label><label class="s">Date<input type="date" id="ud" value="${t.d}" required></label></div>
   <div class="f"><label class="d">Place or description<input id="uv" list="mesta" value="${esc(t.v || '')}" required></label>${vise ? '' : `<label class="s"><span id="uil">Amount in RSD</span><input id="ua" inputmode="decimal" value="${tip !== 't' ? (t.iz ?? '') : t.ev ? String(t.ev) : l[0] ? String(l[0].a) : ''}" required></label><label class="s" id="uvl">Currency<select id="uval"><option>RSD</option><option${t.ev ? ' selected' : ''}>EUR</option></select></label><label class="s" id="ukl">EUR rate<input id="uku" inputmode="decimal" value="${String(t.ku || G.op.kurs)}"></label>`}</div><p class="mut sm" id="urs"></p>
-  <div class="f" data-za="t">${vise ? '' : `<label>Item type<select id="uva">${opsVa(l[0]?.va || 'ostalo')}</select></label>`}<label>Paid from<select id="ur">${Object.entries(
+  <div class="f" data-za="t">${vise ? '' : `<label>Item type<select id="uva">${opsVa(G.rv(l[0]?.va || 'ostalo'))}</select></label>`}<label>Paid from<select id="ur">${Object.entries(
     PO,
   )
     .map(([k, v]) => `<option value="${k}"${(t.r || 'tekuci') === k ? ' selected' : ''}>${v}</option>`)
     .join(
       '',
-    )}</select></label><label>Frequency<select id="uj"><option value="">Regular</option><option value="j"${t.j ? ' selected' : ''}>One-off</option><option value="g"${t.g ? ' selected' : ''}>Yearly</option></select></label><label id="uzl">Gift for<select id="uz"><option value="">not a gift</option>${Object.values(
-    G.ob,
-  )
-    .filter((o) => o.za && stanjeOb(o) !== 'bivsa')
-    .map(
-      (o) => `<option value="${esc(o.za)}"${t.za === o.za ? ' selected' : ''}>${esc(o.ime || o.n)}</option>`,
-    )
-    .join('')}</select></label></div>
+    )}</select></label><label>Frequency<select id="uj"><option value="">Regular</option><option value="j"${t.j ? ' selected' : ''}>One-off</option><option value="g"${t.g ? ' selected' : ''}>Yearly</option></select></label>${vise && l.length < 2 ? '' : `<label id="uzl">${vise ? 'Gift for, whole receipt' : 'Gift for'}<select id="uz">${((V) => opsPok(V.length > 1 ? '*' : V[0], t.d, V.length > 1 ? '<option value="*" selected>by line</option>' : ''))([...new Set(vise ? l.map((x) => pokV(zaL(t, x))) : [pokV(zaL(t, l[0]))])])}</select></label>`}</div>
   <div class="f" data-za="p"><label>Sa<select id="uod">${Object.entries(PO)
     .map(([k, v]) => `<option value="${k}"${(t.od || 'tekuci') === k ? ' selected' : ''}>${v}</option>`)
     .join('')}</select></label><label>Na<select id="uu">${Object.entries(PO)
     .map(([k, v]) => `<option value="${k}"${(t.u || 'kes') === k ? ' selected' : ''}>${v}</option>`)
     .join('')}</select></label></div>
-  ${vise ? l.map((x, i) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 180px">${esc(x.n || vN(x.va))}${x.q && x.q !== 1 ? ` <span class="mut">× ${x.q}</span>` : ''}</div><span class="num">${f2(x.a)}</span><select data-li="${i}" style="width:210px" aria-label="Item type">${opsVa(x.n ? G.art(x.n, t.f || t.v, x.va)[0] : x.va)}</select></div>`).join('') + '<p class="mut sm" style="padding-top:8px">Changing an item type also applies to future purchases.</p>' : ''}
+  ${vise ? l.map((x, i) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 calc(100% - 120px)">${esc(x.n || vN(x.va))}${x.q && x.q !== 1 ? ` <span class="mut">× ${x.q}</span>` : ''}</div><span class="num">${f2(x.a)}</span><select data-li="${i}" style="flex:1 1 200px;width:auto" aria-label="Item type">${opsVa(x.n ? G.art(x.n, t.f || t.v, x.va)[0] : G.rv(x.va))}</select><select data-lz="${i}" style="flex:1 1 200px;width:auto" aria-label="Gift for">${opsPok(pokV(zaL(t, x)), t.d)}</select></div>`).join('') + '<p class="mut sm" style="padding-top:8px">A new item type also applies to future purchases. A gift applies only to this line.</p>' : ''}
   <div class="f"><label class="d">Note<input id="un" value="${esc(t.n || '')}"></label></div><div class="row sp"><div>${n ? '' : '<button type="button" data-bris>Delete</button>'}</div><div class="row"><button type="button" data-zatvori>Cancel</button><button class="p">Save</button></div></div></form>`;
     const za = () => {
         $$('[data-za]', dlg).forEach((e) => (e.hidden = e.dataset.za !== $('#utip').value));
@@ -1560,6 +1771,35 @@ function appEn(LANG, DEMO) {
         };
     if (!vise) ($('#ua').addEventListener('input', za), ($('#uku').oninput = za));
     za();
+    if (vise && $('#uz')) {
+      $('#uz').onchange = () => {
+        const v = $('#uz').value;
+        if (v !== '*') $$('[data-lz]', dlg).forEach((s) => (s.value = v));
+      };
+      $$('[data-lz]', dlg).forEach(
+        (s) =>
+          (s.onchange = () => {
+            const V = new Set($$('[data-lz]', dlg).map((s) => s.value)),
+              u = $('#uz');
+            if (V.size > 1 && !$('[value="*"]', u))
+              u.insertAdjacentHTML('afterbegin', '<option value="*">by line</option>');
+            u.value = V.size > 1 ? '*' : [...V][0];
+          }),
+      );
+    }
+    /* the item type is suggested by place until the user picks one */
+    if (n && !pre && !vise) {
+      let sam = 'ostalo';
+      $('#uv').onchange = () => {
+        const u = $('#uva');
+        if (u.value !== sam || $('#utip').value !== 't') return;
+        const c = G.chain($('#uv').value),
+          b = {};
+        if (c.v === 'ostalo') for (const x of G.L) if (x.c === c.n) b[x.va] = (b[x.va] || 0) + 1;
+        const v = c.v !== 'ostalo' ? c.v : Object.entries(b).sort((a, b) => b[1] - a[1])[0]?.[0] || 'ostalo';
+        u.value = sam = G.av[v] ? v : 'ostalo';
+      };
+    }
     $$('[data-brzo]', dlg).forEach(
       (b) =>
         (b.onclick = () => {
@@ -1609,7 +1849,7 @@ function appEn(LANG, DEMO) {
       }
       let x = {
         d,
-        v: $('#uv').value.trim(),
+        v: ((v) => (t.v0 && v === t.v ? t.v0 : v))($('#uv').value.trim()),
         n: $('#un').value.trim() || null,
         pr: null,
         skip: null,
@@ -1622,7 +1862,14 @@ function appEn(LANG, DEMO) {
           r: $('#ur').value,
           j: j === 'j' ? 1 : null,
           g: j === 'g' ? 1 : null,
-          ...($('#uz').value || t.za ? { za: $('#uz').value || null } : {}),
+          ...((p) =>
+            vise
+              ? t.za
+                ? { za: null, po: null }
+                : {}
+              : p.za || t.za
+                ? { za: p.za || null, po: p.po || null }
+                : {})(pokP(vise ? '' : $('#uz').value)),
         };
         if (!vise) {
           const e = $('#uval').value === 'EUR';
@@ -1640,6 +1887,12 @@ function appEn(LANG, DEMO) {
               if (s.value !== G.art(nl[i].n, t.f || t.v, nl[i].va)[0]) ov[nart(nl[i].n)] = s.value;
             } else nl[i].va = s.value;
           });
+          $$('[data-lz]', dlg).forEach((s) => {
+            const y = nl[+s.dataset.lz];
+            delete y.za;
+            delete y.po;
+            Object.assign(y, pokP(s.value));
+          });
           x.l = nl;
           if (Object.keys(ov).length) patch('sif/artikli', { m: ov });
         }
@@ -1652,7 +1905,7 @@ function appEn(LANG, DEMO) {
           tx: { [novId()]: { ...x, s: 'rucno', t: sada(), ...(t.pv ? { pv: t.pv } : {}) } },
         });
       else if (t.src === 'mes' && d.slice(0, 7) !== t.d.slice(0, 7)) {
-        const { id, src, ...st } = t;
+        const { id, src, v0, ...st } = t;
         await patch('mes/' + d.slice(0, 7), { tx: { [id]: { ...st, ...x } } });
         await patch('mes/' + t.d.slice(0, 7), { tx: { [id]: null } });
       } else await upisi(t, x);
@@ -1685,7 +1938,7 @@ function appEn(LANG, DEMO) {
   <div class="f"><label class="s">Day of the month<input id="od" type="number" min="1" max="31" value="${o.dan}" required></label><label>When<select id="om"><option value="">Every month</option>${[1, 2, 3].map((i) => `<option value="n${i}"${o.ned === i ? ' selected' : ''}>${i}× a week (amount per visit)</option>`).join('')}${ML.map((m, i) => `<option value="${i + 1}"${o.mes === i + 1 ? ' selected' : ''}>Once a year, ${m}</option>`).join('')}</select></label></div>
   <div class="f"><label class="s">Valid from<input type="date" id="opo" value="${d1(o.poc)}"></label><label class="s">Valid until<input type="date" id="odo" value="${d2(o.do)}"></label></div><p class="mut sm">An empty field means no start or no end.</p>
   <div class="f"><label>Item type<select id="ov">${opsVa(o.va)}</select></label><label>Recognise the payment by word<input id="ok" value="${esc(o.kw || '')}" placeholder="e.g. phone"></label></div>
-  <label class="ck" style="font-weight:400;margin:6px 0"><input type="checkbox" id="oa"${o.auto ? ' checked' : ''}> Record the expense automatically on that day (for bills without a receipt)</label><label class="ck" style="font-weight:400;margin:6px 0 14px"><input type="checkbox" id="opr"${o.pr ? ' checked' : ''}> The amount varies, highlight it so I can check it</label>
+  <label class="ck" style="font-weight:400;margin:6px 0"><input type="checkbox" id="oa"${o.auto ? ' checked' : ''}> Record it automatically on that day (for bills without a receipt)</label><label class="ck" style="font-weight:400;margin:6px 0 14px"><input type="checkbox" id="opr"${o.pr ? ' checked' : ''}> The amount varies, highlight it so I can check it</label>
   <fieldset class="gr" id="kv" hidden style="margin-bottom:14px"><legend><b>When does the change apply?</b></legend><label class="ck" style="font-weight:400;margin:6px 0"><input type="radio" name="kv" value="n" style="width:auto;min-height:0"> From a date, earlier settings stay in the history</label><div class="f" style="margin:0 0 6px 24px"><label class="s">Date<input type="date" id="kvd" value="${danas()}"></label></div><label class="ck" style="font-weight:400;margin:6px 0"><input type="radio" name="kv" value="i" style="width:auto;min-height:0"> I am correcting a mistake, applies to the whole period</label></fieldset>
   <div class="row sp"><div>${id ? '<button type="button" id="obr">Delete</button>' : ''}</div><div class="row"><button type="button" data-zatvori>Cancel</button><button class="p">Save</button></div></div></form>`;
     let bir = '';
@@ -1760,6 +2013,13 @@ function appEn(LANG, DEMO) {
       }
       const x = {
         n: $('#on').value.trim(),
+        ...(o.za && o.rg && $('#on').value.trim() !== o.n
+          ? {
+              ime: $('#on')
+                .value.trim()
+                .replace(/^[^:]*:\s*/, ''),
+            }
+          : {}),
         iz: eu() ? Math.round(a * ku() * 100) / 100 : a,
         val: eu() ? 'EUR' : null,
         ev: eu() ? a : null,
@@ -1975,7 +2235,7 @@ function appEn(LANG, DEMO) {
       .filter((t) => P.some((x) => x.r && (t.r || 'tekuci') === x.p && t.d >= x.g.pd && t.d <= c.d)).length;
     dlg.innerHTML = `<form id="fr" data-id="${id}"><h2>Balance check</h2><p class="mut">${dIme(c.d)}, ${c.t.slice(11, 16)}</p>${P.map(
       ({ p, g, r, X }) =>
-        `<div class="blk" style="margin-top:18px"><h3>${PO[p]}</h3><div class="li"><div>By your entries</div><span class="num">${fP(g.st + r, p, c.ku)}</span></div><div class="li"><div>Actual balance</div><span class="num">${fP(g.st, p, c.ku)}</span></div>${r ? `<div class="li"><div><b>Difference</b></div><b class="num">${fP(Math.abs(r), p, c.ku)}</b></div><p style="margin:10px 0">${razTxt(r, p, c.ku)}</p><div class="row" style="flex-wrap:wrap"><button type="button" data-dod="${p}" class="p">${r > 0 ? 'Add expense' : 'Add income'}</button><button type="button" data-pren="${p}">Add transfer</button><button type="button" data-ner="${p}">Record as unassigned</button></div>` : `<p style="margin:10px 0"><b>${g.z ? 'Replaced by a newer check.' : 'It matches.'}</b></p>`}<details data-p="${p}"${ot.has(p) ? ' open' : ''}><summary class="li" style="cursor:pointer"><span>Entries since the last balance, ${dIme(g.pd)} (${X.length}) ▾</span></summary>${
+        `<div class="blk" style="margin-top:18px"><h3>${PO[p]}</h3><div class="li"><div>By your entries</div><span class="num">${fP(g.st + r, p, c.ku)}</span></div><div class="li"><div>Actual balance</div><span class="num">${fP(g.st, p, c.ku)}</span></div>${r ? `<div class="li"><div><b>Difference</b></div><b class="num">${fP(Math.abs(r), p, c.ku)}</b></div><p style="margin:10px 0">${razTxt(r, p, c.ku)}</p><div class="row" style="flex-wrap:wrap"><button type="button" data-dod="${p}" class="p">${r > 0 ? 'Add a cost' : 'Add income'}</button><button type="button" data-pren="${p}">Add transfer</button><button type="button" data-ner="${p}">Record as unassigned</button></div>` : `<p style="margin:10px 0"><b>${g.z ? 'Replaced by a newer check.' : 'It matches.'}</b></p>`}<details data-p="${p}"${ot.has(p) ? ' open' : ''}><summary class="li" style="cursor:pointer"><span>Entries since the last balance, ${dIme(g.pd)} (${X.length}) ▾</span></summary>${
           [...X]
             .sort((a, b) => (Math.abs(ucinak(b, p, c.ku) - r) < 1) - (Math.abs(ucinak(a, p, c.ku) - r) < 1))
             .map((x) => {
@@ -2089,6 +2349,65 @@ function appEn(LANG, DEMO) {
     const u = {};
     for (const l of G.L) if (l.pi) (u[l.pi] ??= new Map()).set(nart(l.n), l.n);
     return u;
+  };
+  /* types used by key in the app and the daily job: they can be renamed but not deleted */
+  const STALNE = {
+    avr: [
+      'ostalo',
+      'neras',
+      'kes-neras',
+      'poklon',
+      'racun-ost',
+      'dostava',
+      'pretplata',
+      'parking',
+      'telefon',
+      'struja',
+      'karte',
+      'knjiga',
+    ],
+    vrt: ['ostalo', 'pokloni'],
+  };
+  const brV = (w, k) =>
+    `<button class="l" data-dv="${w}|${esc(k)}" aria-label="Delete type"${STALNE[w].includes(k) ? ' disabled title="Used by the app, can only be renamed"' : ''}>Delete</button>`;
+  function formaBrisiVrstu(w, k) {
+    const av = w === 'avr',
+      X = av ? G.av : G.vr,
+      x = X[k],
+      put = av ? 'sif/artvrste' : 'sif/vrste';
+    if (!x) return;
+    const br = G.L.filter((l) => (av ? l.va : l.k) === k).length,
+      ima =
+        br ||
+        (av
+          ? [
+              ...Object.values(sif('pravila')),
+              ...Object.values(sif('prodavnice')),
+              ...Object.values(sif('mesta')),
+            ].some((p) => G.rv(p.v) === k) ||
+            Object.values(sif('artikli')).some((v) => G.rv(v) === k) ||
+            Object.values(G.ob).some((o) => o.va === k) ||
+            Object.values(G.av0).some((v) => v.u === k)
+          : Object.values(G.av).some((v) => v.k === k) || Object.values(G.vr0).some((v) => v.u === k)),
+      O = Object.fromEntries(Object.entries(X).filter(([y]) => y !== k));
+    dlg.innerHTML = `<form id="fbv"><h2>Delete type</h2><p style="margin:10px 0">Type <b>${esc(x.n)}</b> ${br ? `is used in lines: <b>${br}</b>.` : ima ? 'is used in the codebooks.' : 'is not used anywhere, so deleting it changes no expense.'}</p>${ima ? `<div class="f"><label>Move everything to<select id="bvu">${av ? opsVa('ostalo').replace(new RegExp('<option value="' + k + '"[^>]*>[^<]*</option>'), '') : ops(O, 'ostalo')}</select></label></div><p class="mut sm" style="margin-bottom:12px">Totals by type also change for earlier months, while overall amounts stay the same. You can undo this with “Split” at the bottom of the codebook.</p>` : ''}<div class="row" style="justify-content:flex-end"><button type="button" data-zatvori>Cancel</button><button class="p">${ima ? 'Move and delete' : 'Delete'}</button></div></form>`;
+    $('[data-zatvori]', dlg).onclick = () => dlg.close();
+    $('#fbv').onsubmit = (e) => {
+      e.preventDefault();
+      patch(put, { m: { [k]: ima ? { u: $('#bvu').value } : null } });
+      dlg.close();
+    };
+    dlg.showModal();
+  }
+  const mesto = (n) => G.mesta.find((m) => m.n === n),
+    upMesto = (m, x) => patch('sif/mesta', { m: Object.fromEntries(m.b.map(([k, i]) => [k, { i, ...x }])) });
+  /* renaming: every original name points to the new one, and the new name gets its own row, so its type also applies when typed by hand */
+  const preimenuj = (m, n) => {
+    const c = mesto(n),
+      v = m.v || c?.v || null,
+      z = { n, v, p: 1, x: null },
+      K = [...m.b, ...(c?.b || []), [norm(n), n]];
+    return patch('sif/mesta', { m: Object.fromEntries(K.map(([k, i]) => [k, { i, ...z }])) });
   };
   function formaBrisiPravilo(id) {
     const p = sif('pravila')[id],
@@ -2322,7 +2641,7 @@ function appEn(LANG, DEMO) {
         ...(/gotov|kes/.test(r.np) ? { r: 'kes' } : {}),
       };
     if (!st.length) x.t = sada();
-    for (const k of ['j', 'g', 'o', 'r', 't', 'za', 'pv']) if (st[0]?.[k]) x[k] = st[0][k];
+    for (const k of ['j', 'g', 'o', 'r', 't', 'za', 'po', 'pv']) if (st[0]?.[k]) x[k] = st[0][k];
     if (r.hold) {
       x.hold = 1;
       if (r.sug) {
@@ -2424,6 +2743,7 @@ function appEn(LANG, DEMO) {
             Category: kN(l.k),
             Group: ['', 'Fixed', 'Variable', 'One-off and yearly'][l.g],
             'Paid from': PO[l.t.r || 'tekuci'],
+            'Gift for': l.za ? za1(l.za, l.po) || '' : '',
             Property: l.t.o || '',
             Note: l.t.n || '',
           })),
@@ -2450,6 +2770,23 @@ function appEn(LANG, DEMO) {
       d(
         'Rules',
         Object.values(sif('pravila')).map((p) => ({ Word: p.r, 'Item type': vN(p.v) })),
+      );
+      d(
+        'Places',
+        G.mesta.map((m) => ({
+          Name: m.n,
+          'Item type': m.v ? vN(m.v) : '',
+          Entries: m.br,
+          Suggested: m.po ? 'yes' : 'no',
+        })),
+      );
+      d(
+        'Shops',
+        Object.values(sif('prodavnice')).map((p) => ({ Word: p.r, Name: p.n, 'Item type': vN(p.v) })),
+      );
+      d(
+        'Items',
+        Object.entries(sif('artikli')).map(([k, v]) => ({ Item: k, 'Item type': vN(v) })),
       );
       d(
         'Bills',
@@ -2513,6 +2850,70 @@ function appEn(LANG, DEMO) {
     if (!b || !G || dlg.contains(b)) return;
     const D = b.dataset,
       t = (D.tx || D.ha || D.hd || D.hz || D.ok) && nadji(D.tx || D.ha || D.hd || D.hz || D.ok);
+    if (D.sf) {
+      S.sf = D.sf;
+      S.sq = '';
+      S.sva = '';
+      crtaj();
+      return;
+    }
+    if ('sva' in D) {
+      S.sva = D.sva;
+      crtaj();
+      return;
+    }
+    if (D.dv) return formaBrisiVrstu(...D.dv.split('|'));
+    if (D.sav) return void patch('sif/artvrste', { m: { [D.sav]: { u: null } } });
+    if (D.svt) return void patch('sif/vrste', { m: { [D.svt]: { u: null } } });
+    if (D.mer) return void upMesto(mesto(D.mer), { n: null });
+    if (D.dov) return void patch('sif/artikli', { m: { [D.dov]: null } });
+    if (D.pod) {
+      if (b.dataset.siguran) patch('sif/prodavnice', { m: { [D.pod]: null } });
+      else {
+        b.dataset.siguran = 1;
+        b.textContent = 'Confirm delete';
+      }
+      return;
+    }
+    if ('nme' in D)
+      return formaNaziv(
+        'New place',
+        ['Usual item type', opsVa('ostalo')],
+        (n, v) =>
+          n &&
+          patch('sif/mesta', { m: { [norm(n)]: { i: n, v: v === 'ostalo' ? null : v, p: 1, x: null } } }),
+      );
+    if ('nrc' in D)
+      return formaNaziv(
+        'New account',
+        [
+          'Group and currency',
+          Object.entries(PO)
+            .flatMap(([k, n]) =>
+              ['RSD', 'EUR']
+                .filter((v) =>
+                  k === 'devizni' ? v === 'EUR' : k === 'kes' || k === 'tekuci' ? v === 'RSD' : true,
+                )
+                .map((v) => `<option value="${k}|${v}">${n}, ${v}</option>`),
+            )
+            .join(''),
+        ],
+        (n, g) =>
+          n &&
+          patch('sif/racuni', {
+            m: {
+              [novId()]: {
+                n,
+                p: g.split('|')[0],
+                val: g.split('|')[1],
+                st: null,
+                d: null,
+                t: null,
+                r: Math.max(0, ...Object.values(G.rac).map((r) => r.r || 0)) + 1,
+              },
+            },
+          }),
+      );
     if (D.tab) idi(D.tab);
     else if (D.go) idi(D.go);
     else if (D.m) {
@@ -2658,6 +3059,23 @@ function appEn(LANG, DEMO) {
       S[x.id] = x.value;
       crtaj();
     } else if (D.ov != null) patch('sif/artikli', { m: { [D.ov]: x.value } });
+    else if (D.men) {
+      const m = mesto(D.men),
+        n = x.value.trim();
+      if (!n) x.value = D.men;
+      else if (m && n !== m.n) {
+        x.blur();
+        preimenuj(m, n);
+      }
+    } else if (D.mev) {
+      const m = mesto(D.mev);
+      if (m) upMesto(m, { v: x.value || null });
+    } else if (D.mep) {
+      const m = mesto(D.mep);
+      if (m) upMesto(m, x.checked ? { p: 1, x: null } : { p: null, x: 1 });
+    } else if (D.pon && x.value.trim()) patch('sif/prodavnice', { m: { [D.pon]: { n: x.value.trim() } } });
+    else if (D.pov) patch('sif/prodavnice', { m: { [D.pov]: { v: x.value } } });
+    else if (D.rcn && x.value.trim()) patch('sif/racuni', { m: { [D.rcn]: { n: x.value.trim() } } });
     else if (D.vtn && x.value.trim()) patch('sif/vrste', { m: { [D.vtn]: { n: x.value.trim() } } });
     else if (D.vtg) patch('sif/vrste', { m: { [D.vtg]: { g: x.value } } });
     else if (D.van && x.value.trim()) patch('sif/artvrste', { m: { [D.van]: { n: x.value.trim() } } });
@@ -2699,6 +3117,21 @@ function appEn(LANG, DEMO) {
     kas = setTimeout(crtaj, 180);
   });
   document.addEventListener('submit', (e) => {
+    if (e.target.id === 'fpo') {
+      e.preventDefault();
+      const r = norm($('#por').value),
+        v = $('#pov').value,
+        n = $('#pon').value.trim();
+      if (r && n)
+        patch('sif/prodavnice', {
+          m: {
+            [novId()]: { r: r.length < 4 ? r + ' ' : r, n, v, ...(/-ost$|^ostalo$/.test(v) ? {} : { s: 1 }) },
+          },
+        }).then(() => {
+          document.activeElement.blur?.();
+          osvezi();
+        });
+    }
     if (e.target.id === 'fpr') {
       e.preventDefault();
       const r = $('#prr').value;

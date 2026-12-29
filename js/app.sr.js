@@ -126,14 +126,26 @@ function appSr(LANG, DEMO) {
   /* ---------- classification ---------- */
   const obKurs = (o) => (o.r === 'devizni' ? 0 : o.ku) || S.sif.opste?.kurs || 117;
   function gradi() {
-    const vr = sif('vrste'),
-      av = sif('artvrste'),
+    const vr0 = sif('vrste'),
+      av0 = sif('artvrste'),
+      me = sif('mesta'),
+      spoj = (X) => (x) => {
+        for (let i = 0; i < 9 && X[x]?.u; i++) x = X[x].u;
+        return x;
+      },
+      rk = spoj(vr0),
+      rv = spoj(av0),
+      ziv = (X) => Object.fromEntries(Object.entries(X).filter(([, v]) => !v.u)),
+      vr = ziv(vr0),
+      av = Object.fromEntries(Object.entries(ziv(av0)).map(([k, v]) => [k, { ...v, k: rk(v.k) }])),
       ov = sif('artikli'),
       pra = Object.entries(sif('pravila'))
         .map(([id, p]) => ({ id, r: norm(p.r) + (/ $/.test(p.r) ? ' ' : ''), v: p.v }))
         .filter((p) => p.r)
         .sort((a, b) => b.r.length - a.r.length || (a.id < b.id ? -1 : 1)),
-      pro = Object.values(sif('prodavnice'));
+      pro = Object.entries(sif('prodavnice'))
+        .sort((a, b) => (b[0][0] === 'r') - (a[0][0] === 'r'))
+        .map((x) => x[1]);
     const c1 = {},
       c2 = {};
     const chain = (v) =>
@@ -144,25 +156,28 @@ function appSr(LANG, DEMO) {
             .replace(/["'„“”(),]/g, ' ')
             .replace(/ +/g, ' ') +
           ' ';
-        const p = pro.find((p) => x.includes(' ' + p.r));
-        return p
-          ? { n: p.n, v: p.v, s: p.s }
-          : {
-              n: String(v || '')
-                .split(/[,(]/)[0]
-                .slice(0, 34),
-              v: 'ostalo',
-            };
+        const p = pro.find((p) => x.includes(' ' + p.r)),
+          o = p
+            ? { n: p.n, v: rv(p.v), s: p.s }
+            : {
+                n: String(v || '')
+                  .split(/[,(]/)[0]
+                  .trim()
+                  .slice(0, 34),
+                v: 'ostalo',
+              },
+          q = me[norm(o.n)];
+        return { ...o, b: o.n, ...(q?.n ? { n: q.n } : {}), ...(q?.v ? { v: rv(q.v), s: 1 } : {}) };
       })());
     const art = (ime, v, va) =>
       (c2[ime + '|' + v + '|' + va] ??= (() => {
         const a = nart(ime);
-        if (ov[a]) return [ov[a], 'tvoj izbor'];
+        if (ov[a]) return [rv(ov[a]), 'tvoj izbor'];
         const x = ' ' + a + ' ',
           p = pra.find((p) => x.includes(' ' + p.r) || x.includes('/' + p.r) || x.includes('.' + p.r));
-        if (p) return [p.v, 'pravilo', p.id];
+        if (p) return [rv(p.v), 'pravilo', p.id];
         return [
-          va || chain(v).v,
+          rv(va) || chain(v).v,
           chain(v).s || (va && !/-ost$|^ostalo$/.test(va)) ? 'prodavnica' : 'pretpostavka',
         ];
       })());
@@ -171,16 +186,41 @@ function appSr(LANG, DEMO) {
     const dodaj = (id, t, src) => {
       if (!t) return;
       t = { ...t, id, src };
+      {
+        const m = t.v && !t.tip && chain(t.v);
+        if (m && m.n !== m.b && norm(m.b) === norm(t.v)) {
+          t.v0 = t.v;
+          t.v = m.n;
+        }
+      }
       T.push(t);
       if (t.tip || t.hold || t.skip) return;
       const c = chain(t.f || t.v).n;
       (t.l || []).forEach((l, i) => {
         const [va, kako, pi] = l.n
           ? art(l.n, t.f || t.v, l.va)
-          : [l.va || chain(t.f || t.v).v, l.va ? 'upis' : 'pretpostavka'];
-        const k = t.za && vr.pokloni ? 'pokloni' : l.k || av[va]?.k || 'ostalo',
-          g = t.za || t.g || t.j || vr[k]?.g === 'jed' ? 3 : vr[k]?.g === 'st' ? 1 : 2;
-        L.push({ d: t.d, m: t.d.slice(0, 7), v: t.v, c, a: l.a, q: l.q, n: l.n, va, k, g, kako, pi, t, i });
+          : [rv(l.va) || chain(t.f || t.v).v, l.va ? 'upis' : 'pretpostavka'];
+        const [za, po] = zaL(t, l),
+          k = za && vr.pokloni ? 'pokloni' : rk(l.k) || av[va]?.k || 'ostalo',
+          g = za || t.g || t.j || vr[k]?.g === 'jed' ? 3 : vr[k]?.g === 'st' ? 1 : 2;
+        L.push({
+          d: t.d,
+          m: t.d.slice(0, 7),
+          v: t.v,
+          c,
+          a: l.a,
+          q: l.q,
+          n: l.n,
+          va,
+          k,
+          g,
+          kako,
+          pi,
+          za,
+          po,
+          t,
+          i,
+        });
       });
     };
     const um = new Set(
@@ -195,6 +235,10 @@ function appSr(LANG, DEMO) {
     G = {
       vr,
       av,
+      vr0,
+      av0,
+      rv,
+      rk,
       T,
       L,
       chain,
@@ -202,7 +246,11 @@ function appSr(LANG, DEMO) {
       ob: Object.fromEntries(
         Object.entries(sif('obaveze')).map(([k, o]) => [
           k,
-          o.val === 'EUR' ? { ...o, iz: Math.round(o.ev * obKurs(o) * 100) / 100 } : o,
+          {
+            ...o,
+            va: rv(o.va),
+            ...(o.val === 'EUR' ? { iz: Math.round(o.ev * obKurs(o) * 100) / 100 } : {}),
+          },
         ]),
       ),
       rac: sif('racuni'),
@@ -210,13 +258,43 @@ function appSr(LANG, DEMO) {
       prov: sif('provere'),
     };
     G.mes = [...new Set(L.map((l) => l.m))].sort();
-    $('#mesta').innerHTML = [...new Set(L.map((l) => l.c))]
-      .sort()
-      .map((c) => `<option value="${esc(c)}">`)
+    /* places: name -> original names, number of entries, last date; places in use are suggested unless the user decides otherwise */
+    const M = {},
+      god = dPlus(danas(), -365);
+    for (const t of T) {
+      if (t.tip || t.hold || t.skip || !t.v) continue;
+      const c = chain(t.f || t.v),
+        m = (M[c.n] ??= { n: c.n, b: new Map(), br: 0, d: '', zi: 0 });
+      m.b.set(norm(c.b), c.b);
+      m.br++;
+      if (t.d > m.d) m.d = t.d;
+      if (t.s !== 'xl' && t.d > god) m.zi = 1;
+    }
+    for (const [k, q] of Object.entries(me))
+      if (q.n || q.p) {
+        const n = q.n || q.i;
+        if (n) (M[n] ??= { n, b: new Map(), br: 0, d: '', zi: 0 }).b.set(k, q.i || n);
+      }
+    G.mesta = Object.values(M)
+      .map((m) => {
+        const q = [...m.b.keys()].map((k) => me[k]).filter(Boolean);
+        return {
+          ...m,
+          b: [...m.b],
+          v: q.find((x) => x.v)?.v || '',
+          po: q.some((x) => x.x) ? false : q.some((x) => x.p) || m.br > 2 || !!m.zi,
+        };
+      })
+      .sort((a, b) => a.n.localeCompare(b.n, 'sr-Latn'));
+    $('#mesta').innerHTML = G.mesta
+      .filter((m) => m.po)
+      .map((m) => `<option value="${esc(m.n)}">`)
       .join('');
   }
-  const kN = (k) => G.vr[k]?.n || k,
-    vN = (v) => G.av[v]?.n || v;
+  const kN = (k) => G.vr[G.rk(k)]?.n || k,
+    vN = (v) => G.av[G.rv(v)]?.n || v;
+  /* a place can be renamed in the codebook; bills are still recognised by the original name */
+  const imeT = (t) => norm(t.v0 ? t.v0 + ' ' + t.v : t.v);
   /* ---------- forecast ---------- */
   const puni = (m) => {
     const o = [];
@@ -290,7 +368,7 @@ function appSr(LANG, DEMO) {
   function obaveze(m) {
     const tx = G.T.filter((t) => !t.tip && !t.skip && !t.hold && t.d.slice(0, 7) === m).map((t) => ({
         t,
-        n: norm(t.v),
+        n: imeT(t),
         a: sum(t.l || [], (l) => l.a),
       })),
       O = obUmesecu(m).map((o) => ({ ...o, tx: null })),
@@ -515,22 +593,30 @@ function appSr(LANG, DEMO) {
     return out;
   }
   /* ---------- yearly cost reminders ---------- */
-  /* gift: the bill and the expense share the field za (a person, or ng = New Year) */
+  /* gift: za = person (or ng = shared for New Year), po = occasion; without po it is a birthday. Stored with the line, in older entries with the whole receipt */
+  const zaL = (t, l) => (l?.za ? [l.za, l.po] : t.za ? [t.za, t.po] : []);
+  const pokL = (o, t) =>
+    t.tip || t.skip || t.hold
+      ? []
+      : (t.l || []).filter((l) => {
+          const [z, p] = zaL(t, l);
+          return zbirna(o) ? z === o.za || p === o.za : z === o.za && !p;
+        });
   const odgovara = (o, t) =>
     o.za
-      ? !t.tip && !t.skip && !t.hold && t.za === o.za
+      ? pokL(o, t).length > 0
       : !t.tip &&
         !t.skip &&
         !t.hold &&
         String(o.kw || o.n)
           .split('|')
-          .some((w) => norm(w) && norm(t.v).includes(norm(w))) &&
+          .some((w) => norm(w) && imeT(t).includes(norm(w))) &&
         ((a) => a > o.iz * 0.22 && a < o.iz * 1.7)(sum(t.l || [], (l) => l.a));
   const rok = (o, m) => m + '-' + pad(Math.min(o.dan, brDana(m)));
   const kupljeno = (o, m) =>
     sum(
       G.T.filter((t) => Math.abs(Date.parse(t.d) - Date.parse(rok(o, m))) <= 60 * 864e5 && odgovara(o, t)),
-      (t) => sum(t.l || [], (l) => l.a),
+      (t) => sum(pokL(o, t), (l) => l.a),
     );
   const zbirna = (o) => o.za && !o.rg,
     ostatak = (o, m) => {
@@ -597,10 +683,57 @@ function appSr(LANG, DEMO) {
             : n === 1
               ? 'sutra'
               : 'za ' + dnR(n);
-  const za1 = (z) => {
-    const o = Object.values(G.ob).find((o) => o.za === z);
-    return o && (o.ime || o.n);
+  const za1 = (z, p) => {
+    const f = (z) => Object.values(G.ob).find((o) => o.za === z),
+      o = f(z),
+      q = p && f(p);
+    return o && (o.ime || o.n) + (q ? ', ' + pril(q) : '');
   };
+  const pril = (o) => String(o.ime || o.n).split(',')[0];
+  const zaTxt = (t) =>
+    [
+      ...new Set(
+        (t.l || [])
+          .map((l) => zaL(t, l))
+          .filter((x) => x[0])
+          .map((x) => za1(...x))
+          .filter(Boolean),
+      ),
+    ].join('; ');
+  /* gift choice: person and occasion in one field, value is za|po */
+  const opsPok = (iz, d, prvo) => {
+      const O = Object.values(G.ob).filter((o) => o.za && stanjeOb(o) !== 'bivsa'),
+        Z = O.filter(zbirna),
+        R = O.filter((o) => !zbirna(o)).sort((a, b) => (a.ime || a.n).localeCompare(b.ime || b.n, 'sr-Latn')),
+        op = (v, n) => `<option value="${esc(v)}"${v === iz ? ' selected' : ''}>${esc(n)}</option>`,
+        bl = (o) =>
+          [-1, 0, 1].some(
+            (k) =>
+              Math.abs(Date.parse(rok(o, +d.slice(0, 4) + k + '-' + pad(o.mes))) - Date.parse(d)) <=
+              60 * 864e5,
+          ),
+        gz = Z.map((o) => [
+          bl(o) ? 0 : 2,
+          `<optgroup label="${esc(pril(o))}">${op(o.za, o.ime || o.n)}${R.map((x) => op(x.za + '|' + o.za, (x.ime || x.n) + ', ' + pril(o))).join('')}</optgroup>`,
+        ]),
+        gr = [
+          1,
+          `<optgroup label="Rođendan">${R.map((x) => op(x.za, (x.ime || x.n) + ', rođendan')).join('')}</optgroup>`,
+        ];
+      return (
+        (prvo || '') +
+        op('', 'nije poklon') +
+        [...gz, gr]
+          .sort((a, b) => a[0] - b[0])
+          .map((x) => x[1])
+          .join('')
+      );
+    },
+    pokV = (x) => (x[0] ? x.filter(Boolean).join('|') : ''),
+    pokP = (v) => {
+      const [za, po] = v.split('|');
+      return za ? { za, ...(po ? { po } : {}) } : {};
+    };
   /* ---------- savings ---------- */
   /* history: salaries carry the flag pl; transfers to and from savings are type p */
   function istStednje() {
@@ -869,6 +1002,20 @@ function appSr(LANG, DEMO) {
     !t.skip &&
     !t.hold &&
     (!!t.pr || (t.pr === undefined && (t.s === 'ob' || t.s === 'mejl') && promOb(t)));
+  const spisakOb = () =>
+    `<div class="row sp"><h2>Stalne i godišnje obaveze</h2><button data-ob="">Dodaj</button></div>${((O) => {
+      const red = ([id, o]) =>
+          `<button class="tx${o.pr && stanjeOb(o) !== 'bivsa' ? ' prom' : ''}" data-ob="${id}"><span>${esc(o.n)}<small>${o.pr ? 'promenljiv iznos · ' : ''}${o.mes ? 'jednom godišnje, ' + ML[o.mes - 1] : o.ned ? o.ned + '× nedeljno po ' + f0(o.iz) + (o.r === 'kes' ? ', keš' : '') : 'svakog ' + o.dan + '. u mesecu' + (o.r === 'kes' ? ', keš' : o.r === 'devizni' ? ', devizni račun' : '')}${o.auto ? ' · upisuje se samo' : o.r === 'kes' ? ' · upisuješ ručno' : ''}${o.val === 'EUR' && o.r !== 'devizni' ? ' · kurs ' + f2(obKurs(o)) : ''}${stanjeOb(o) === 'buduca' ? ' · važi od ' + dOb(o.poc) : ''}${o.do ? ' · važi do ' + dOb(o.do) : ''}</small></span><span class="num">${o.val === 'EUR' ? eur(o.ev) + `<small>${f0(o.iz)} RSD</small>` : f0(o.iz * (o.ned ? (o.ned * 52) / 12 - (o.manje || 0) : 1))}</span></button>`,
+        B = O.filter((x) => stanjeOb(x[1]) === 'bivsa');
+      return (
+        O.filter((x) => stanjeOb(x[1]) !== 'bivsa')
+          .map(red)
+          .join('') +
+        (B.length
+          ? `<details style="padding-top:10px"><summary>Obaveze koje više ne važe (${B.length})</summary>${B.map(red).join('')}</details>`
+          : '')
+      );
+    })(Object.entries(G.ob).sort((a, b) => (a[1].mes || 0) - (b[1].mes || 0) || a[1].dan - b[1].dan))}`;
   const zaProveru = () => G.T.filter((t) => !t.tip && (t.hold || ceka(t) || (t.skip && !t.dup)));
   const V = {
     pregled() {
@@ -1025,7 +1172,7 @@ function appSr(LANG, DEMO) {
               ck = ceka(t);
             return (
               h +
-              `<button class="tx${ck ? ' prom' : ''}" data-tx="${esc(t.id)}"><span>${esc(t.v)}${t.o ? ' · ' + esc(t.o) : ''}<small>${esc([...new Set(l.map((x) => kN(x.k)))].join(', '))}${l.length > 1 && l[0].n ? ` · ${l.length} artikala` : l[0].n ? ' · ' + esc(l[0].n) : ''}${t.r === 'kes' ? ' · keš' : t.r === 'devizni' ? ' · devizni račun' : ''}${t.ev ? ' · ' + eur(t.ev) : ''}${t.j ? ' · jednokratno' : t.g ? ' · godišnje' : ''}${t.s === 'kal' ? ' · iz kalendara' : t.s === 'mejl' ? ' · iz mejla' : t.s === 'ob' ? ' · automatski' : ''}${t.za && za1(t.za) ? ' · za: ' + esc(za1(t.za)) : ''}${ck ? ' · proveri iznos' : promOb(t) ? ' · promenljiv iznos' : ''}</small></span><span class="num">${f2(sum(l, (x) => x.a))}</span></button>`
+              `<button class="tx${ck ? ' prom' : ''}" data-tx="${esc(t.id)}"><span>${esc(t.v)}${t.o ? ' · ' + esc(t.o) : ''}<small>${esc([...new Set(l.map((x) => kN(x.k)))].join(', '))}${l.length > 1 && l[0].n ? ` · ${l.length} artikala` : l[0].n ? ' · ' + esc(l[0].n) : ''}${t.r === 'kes' ? ' · keš' : t.r === 'devizni' ? ' · devizni račun' : ''}${t.ev ? ' · ' + eur(t.ev) : ''}${t.j ? ' · jednokratno' : t.g ? ' · godišnje' : ''}${t.s === 'kal' ? ' · iz kalendara' : t.s === 'mejl' ? ' · iz mejla' : t.s === 'ob' ? ' · automatski' : ''}${zaTxt(t) ? ' · za: ' + esc(zaTxt(t)) : ''}${ck ? ' · proveri iznos' : promOb(t) ? ' · promenljiv iznos' : ''}</small></span><span class="num">${f2(sum(l, (x) => x.a))}</span></button>`
             );
           })
           .join('') +
@@ -1212,7 +1359,7 @@ function appSr(LANG, DEMO) {
           .map(([id, o]) => {
             const y = +danas().slice(0, 4),
               d = [y, y + 1].map((g) => rok(o, g + '-' + pad(o.mes))).find((d) => d >= danas()),
-              D = G.T.filter((t) => t.za === o.za && !t.tip && !t.skip && !t.hold && t.l),
+              D = G.T.filter((t) => odgovara(o, t)),
               zad = D[0];
             return {
               id,
@@ -1223,7 +1370,7 @@ function appSr(LANG, DEMO) {
               za: zad
                 ? sum(
                     D.filter((t) => dRaz(t.d, zad.d) < 60),
-                    (t) => sum(t.l, (l) => l.a),
+                    (t) => sum(pokL(o, t), (l) => l.a),
                   )
                 : 0,
             };
@@ -1328,71 +1475,142 @@ function appSr(LANG, DEMO) {
     provere(),
   )}
   <div class="blk"><h2>Izvoz</h2><p class="mut" style="margin-bottom:10px">Svi troškovi, artikli, šifarnici i stanja u jednom Excel fajlu.</p><button data-izvoz>Preuzmi Excel</button></div></div>
-  <div class="blk"><div class="row sp"><h2>Stalne i godišnje obaveze</h2><button data-ob="">Dodaj</button></div>${((
-    O,
-  ) => {
-    const red = ([id, o]) =>
-        `<button class="tx${o.pr && stanjeOb(o) !== 'bivsa' ? ' prom' : ''}" data-ob="${id}"><span>${esc(o.n)}<small>${o.pr ? 'promenljiv iznos · ' : ''}${o.mes ? 'jednom godišnje, ' + ML[o.mes - 1] : o.ned ? o.ned + '× nedeljno po ' + f0(o.iz) + (o.r === 'kes' ? ', keš' : '') : 'svakog ' + o.dan + '. u mesecu' + (o.r === 'kes' ? ', keš' : o.r === 'devizni' ? ', devizni račun' : '')}${o.auto ? ' · upisuje se samo' : o.r === 'kes' ? ' · upisuješ ručno' : ''}${o.val === 'EUR' && o.r !== 'devizni' ? ' · kurs ' + f2(obKurs(o)) : ''}${stanjeOb(o) === 'buduca' ? ' · važi od ' + dOb(o.poc) : ''}${o.do ? ' · važi do ' + dOb(o.do) : ''}</small></span><span class="num">${o.val === 'EUR' ? eur(o.ev) + `<small>${f0(o.iz)} RSD</small>` : f0(o.iz * (o.ned ? (o.ned * 52) / 12 - (o.manje || 0) : 1))}</span></button>`,
-      B = O.filter((x) => stanjeOb(x[1]) === 'bivsa');
-    return (
-      O.filter((x) => stanjeOb(x[1]) !== 'bivsa')
-        .map(red)
-        .join('') +
-      (B.length
-        ? `<details style="padding-top:10px"><summary>Obaveze koje više ne važe (${B.length})</summary>${B.map(red).join('')}</details>`
-        : '')
-    );
-  })(
-    Object.entries(G.ob).sort((a, b) => (a[1].mes || 0) - (b[1].mes || 0) || a[1].dan - b[1].dan),
-  )}</div></div>`;
+  <div class="blk">${spisakOb()}</div></div>`;
     },
     sifarnici() {
-      const up = upotreba(),
-        pr = Object.entries(sif('pravila')),
-        q = norm(S.sq || '');
-      return `<div class="blk"><div class="row sp"><h2>Vrste troška</h2><button data-nvt>Dodaj</button></div><div class="sif">${Object.entries(
-        G.vr,
-      )
-        .sort((a, b) => a[1].n.localeCompare(b[1].n, 'sr-Latn'))
-        .map(
-          ([k, v]) =>
-            `<div class="li"><div><input data-vtn="${k}" value="${esc(v.n)}" aria-label="Naziv vrste troška"></div><select data-vtg="${k}" aria-label="Grupa">${[
-              ['st', 'Stalni'],
-              ['pr', 'Promenljivi'],
-              ['jed', 'Jednokratni'],
-            ]
-              .map(([a, b]) => `<option value="${a}"${v.g === a ? ' selected' : ''}>${b}</option>`)
-              .join('')}</select></div>`,
-        )
-        .join('')}</div></div>
-  <div class="blk"><div class="row sp"><h2>Vrste artikala</h2><button data-nva>Dodaj</button></div><p class="mut" style="margin-bottom:8px">Složene po vrsti troška kojoj pripadaju.</p><div class="sif av">${Object.entries(
-    G.av,
-  )
-    .sort(
-      (a, b) => kN(a[1].k).localeCompare(kN(b[1].k), 'sr-Latn') || a[1].n.localeCompare(b[1].n, 'sr-Latn'),
-    )
-    .map(
-      ([k, v]) =>
-        `<div class="li"><div><input data-van="${k}" value="${esc(v.n)}" aria-label="Naziv vrste artikla"></div><select data-vak="${k}" aria-label="Vrsta troška">${ops(G.vr, v.k)}</select></div>`,
-    )
-    .join('')}</div></div>
-  <div class="blk"><h2>Pravila prepoznavanja</h2><p class="mut">Kad naziv artikla sadrži reč koja počinje ovako, artikal dobija tu vrstu. Duža reč ima prednost.</p><form id="fpr" class="f"><label class="s">Reč<input id="prr" required placeholder="npr. jabuk"></label><label>Vrsta artikla<select id="prv">${opsVa('')}</select></label><button class="p dod">Dodaj pravilo</button></form><div class="f"><label>Pretraži pravila<input id="sq" value="${esc(S.sq || '')}"></label></div>${pr
-    .filter(([, p]) => !q || norm(p.r + ' ' + vN(p.v)).includes(q))
-    .slice(0, q ? 200 : 20)
-    .map(
-      ([id, p]) =>
-        `<div class="li"><div>${esc(p.r)} <span class="mut">→ ${esc(vN(p.v))} → ${esc(kN(G.av[p.v]?.k))} · ${up[id]?.size ? 'koristi se, artikala: ' + up[id].size : 'još nije upotrebljeno'}</span></div><button data-dpr="${id}">Obriši</button></div>`,
-    )
-    .join(
-      '',
-    )}${q ? '' : `<p class="mut sm" style="padding-top:10px">Ukupno ${pr.length} pravila. Ukucaj reč da nađeš ostala.</p>`}</div>`;
+      const q = norm(S.sq || ''),
+        sf = S.sf || 'mesta',
+        lok = (a, b) => a.localeCompare(b, 'sr-Latn'),
+        tr = (p = '') =>
+          `<div class="f"><label>Pretraži<input id="sq" value="${esc(S.sq || '')}" placeholder="${p}"></label></div>`,
+        jos = (n, k) =>
+          n > k
+            ? `<p class="mut sm" style="padding-top:10px">Prikazano ${k} od ${n}. Ukucaj reč da nađeš ostale.</p>`
+            : n
+              ? ''
+              : '<p class="mut">Nema ničega za ovu pretragu.</p>',
+        spojene = (X, N, d) => {
+          const E = Object.entries(X).filter(([, v]) => v.u);
+          return E.length
+            ? `<details style="margin-top:12px"><summary>Spojene vrste (${E.length})</summary>${E.map(([k, v]) => `<div class="li"><div>${esc(v.n)} <span class="mut">→ ${esc(N(v.u))}</span></div><button ${d}="${esc(k)}">Razdvoji</button></div>`).join('')}</details>`
+            : '';
+        };
+      const D = {
+        mesta() {
+          const A = G.mesta.filter(
+              (m) =>
+                (S.sva || m.po || q) && (!q || norm(m.n + ' ' + m.b.map((x) => x[1]).join(' ')).includes(q)),
+            ),
+            P = A.slice(0, q ? 200 : 60);
+          return `<div class="row sp"><h2>Mesta</h2><button data-nme>Dodaj</button></div><p class="mut">Nazivi koji se nude u polju „Mesto ili opis“. Promena naziva važi i za ranije upise, a dva mesta sa istim nazivom postaju jedno.</p>${tr('npr. gorivo')}<div class="chips" style="margin-bottom:8px"><button data-sva="" aria-pressed="${!S.sva}">U ponudi (${G.mesta.filter((m) => m.po).length})</button><button data-sva="1" aria-pressed="${!!S.sva}">Sva mesta (${G.mesta.length})</button></div><div class="sif av me">${P.map(
+            (m) =>
+              `<div class="li sm3"><div><input data-men="${esc(m.n)}" value="${esc(m.n)}" aria-label="Naziv mesta"><span class="mut sm">${m.br ? `upisa: ${m.br}, poslednji ${dIme(m.d)}` : 'još nije upotrebljeno'}${
+                m.b.length > 1 || m.b[0][1] !== m.n
+                  ? ` · ranije: ${esc(
+                      m.b
+                        .map((x) => x[1])
+                        .filter((x) => x !== m.n)
+                        .join(', '),
+                    )} <button class="l sm" data-mer="${esc(m.n)}">Vrati nazive</button>`
+                  : ''
+              }</span></div><select data-mev="${esc(m.n)}" aria-label="Uobičajena vrsta artikla"><option value="">${((v) => (v && v !== 'ostalo' ? esc(vN(v)) + ' (prodavnica)' : 'bez uobičajene vrste'))(m.v ? '' : G.chain(m.b[0][1]).v)}</option>${opsVa(m.v ? G.rv(m.v) : ' ')}</select><label class="ck" style="flex:none;font-weight:400"><input type="checkbox" data-mep="${esc(m.n)}"${m.po ? ' checked' : ''}> u ponudi</label></div>`,
+          ).join('')}</div>${jos(A.length, P.length)}`;
+        },
+        prod() {
+          const E = Object.entries(sif('prodavnice'))
+              .filter(([, p]) => !q || norm(p.r + ' ' + p.n + ' ' + vN(p.v)).includes(q))
+              .sort((a, b) => lok(a[1].n, b[1].n)),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Prodavnice sa računa</h2><p class="mut">Kad naziv firme na računu sadrži ovu reč, račun dobija naziv prodavnice, a artikli bez pravila njenu vrstu.</p><form id="fpo" class="f"><label class="s">Reč iz naziva firme<input id="por" required placeholder="npr. lipa"></label><label class="s">Naziv prodavnice<input id="pon" required></label><label>Vrsta artikla<select id="pov">${opsVa('ostalo')}</select></label><button class="p dod">Dodaj</button></form>${tr('npr. iris')}<div class="sif av me">${P.map(([k, p]) => `<div class="li sm3"><div><input data-pon="${esc(k)}" value="${esc(p.n)}" aria-label="Naziv prodavnice"><span class="mut sm">reč: ${esc(p.r)}</span></div><select data-pov="${esc(k)}" aria-label="Vrsta artikla">${opsVa(G.rv(p.v))}</select><button class="l" data-pod="${esc(k)}">Obriši</button></div>`).join('')}</div>${jos(E.length, P.length)}`;
+        },
+        avr() {
+          return `<div class="row sp"><h2>Vrste artikala</h2><button data-nva>Dodaj</button></div><p class="mut" style="margin-bottom:8px">Složene po vrsti troška kojoj pripadaju.</p><div class="sif av">${Object.entries(
+            G.av,
+          )
+            .sort((a, b) => lok(kN(a[1].k), kN(b[1].k)) || lok(a[1].n, b[1].n))
+            .map(
+              ([k, v]) =>
+                `<div class="li"><div><input data-van="${k}" value="${esc(v.n)}" aria-label="Naziv vrste artikla"></div><select data-vak="${k}" aria-label="Vrsta troška">${ops(G.vr, v.k)}</select>${brV('avr', k)}</div>`,
+            )
+            .join('')}</div>${spojene(G.av0, vN, 'data-sav')}`;
+        },
+        vrt() {
+          return `<div class="row sp"><h2>Vrste troška</h2><button data-nvt>Dodaj</button></div><div class="sif av">${Object.entries(
+            G.vr,
+          )
+            .sort((a, b) => lok(a[1].n, b[1].n))
+            .map(
+              ([k, v]) =>
+                `<div class="li"><div><input data-vtn="${k}" value="${esc(v.n)}" aria-label="Naziv vrste troška"></div><select data-vtg="${k}" aria-label="Grupa">${[
+                  ['st', 'Stalni'],
+                  ['pr', 'Promenljivi'],
+                  ['jed', 'Jednokratni'],
+                ]
+                  .map(([a, b]) => `<option value="${a}"${v.g === a ? ' selected' : ''}>${b}</option>`)
+                  .join('')}</select>${brV('vrt', k)}</div>`,
+            )
+            .join('')}</div>${spojene(G.vr0, kN, 'data-svt')}`;
+        },
+        pra() {
+          const up = upotreba(),
+            E = Object.entries(sif('pravila')).filter(([, p]) => !q || norm(p.r + ' ' + vN(p.v)).includes(q)),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Pravila prepoznavanja</h2><p class="mut">Kad naziv artikla sadrži reč koja počinje ovako, artikal dobija tu vrstu. Duža reč ima prednost.</p><form id="fpr" class="f"><label class="s">Reč<input id="prr" required placeholder="npr. jabuk"></label><label>Vrsta artikla<select id="prv">${opsVa('')}</select></label><button class="p dod">Dodaj pravilo</button></form>${tr()}${P.map(([id, p]) => `<div class="li"><div>${esc(p.r)} <span class="mut">→ ${esc(vN(p.v))} → ${esc(kN(G.av[G.rv(p.v)]?.k))} · ${up[id]?.size ? 'koristi se, artikala: ' + up[id].size : 'još nije upotrebljeno'}</span></div><button data-dpr="${id}">Obriši</button></div>`).join('')}${jos(E.length, P.length)}`;
+        },
+        art() {
+          const E = Object.entries(sif('artikli'))
+              .filter(([k, v]) => !q || norm(k + ' ' + vN(v)).includes(q))
+              .sort((a, b) => lok(a[0], b[0])),
+            P = E.slice(0, q ? 200 : 40);
+          return `<h2>Artikli sa ručno izabranom vrstom</h2><p class="mut">Ovi artikli imaju vrstu koju si izabrala sama, i ona je jača od pravila. Kad obrišeš izbor, ponovo važe pravila, pa mogu da se promene i raniji zbirovi.</p>${tr()}${P.map(([k, v]) => `<div class="li sm3"><div style="flex:1 1 200px">${esc(k)}</div><select data-ov="${esc(k)}" style="flex:0 1 230px;width:auto" aria-label="Vrsta artikla">${opsVa(G.rv(v))}</select><button data-dov="${esc(k)}">Obriši</button></div>`).join('')}${jos(E.length, P.length)}`;
+        },
+        oso() {
+          return `<div class="row sp"><h2>Pokloni</h2><button data-npok>Dodaj osobu</button></div><p class="mut">Osobe i prilike koje se nude u polju „Poklon za“, sa godišnjim planom.</p>${Object.entries(
+            G.ob,
+          )
+            .filter(([, o]) => o.za)
+            .sort((a, b) => a[1].mes - b[1].mes || a[1].dan - b[1].dan)
+            .map(
+              ([id, o]) =>
+                `<div class="li"><div>${esc(o.ime || o.n)}<br><span class="mut sm">${zbirna(o) ? 'zajednički plan' : 'rođendan'}, ${o.dan}. ${ML[o.mes - 1]}</span></div><b class="num">${f0(o.iz)}</b><button data-ob="${esc(id)}">Izmeni</button></div>`,
+            )
+            .join('')}`;
+        },
+        oba() {
+          return spisakOb();
+        },
+        rac() {
+          return `<div class="row sp"><h2>Računi</h2><button data-nrc>Dodaj</button></div><p class="mut">Stanje se menja kroz „Upiši stanja“. Račun koji zatvoriš svedi tamo na nulu.</p><div class="sif av" style="margin-top:8px">${Object.entries(
+            G.rac,
+          )
+            .sort((a, b) => a[1].r - b[1].r)
+            .map(
+              ([k, r]) =>
+                `<div class="li"><div><input data-rcn="${esc(k)}" value="${esc(r.n)}" aria-label="Naziv računa"></div><span class="mut">${PO[r.p]}, ${r.val}</span></div>`,
+            )
+            .join('')}</div>`;
+        },
+      };
+      return `<div class="chips" style="margin-bottom:14px" role="group" aria-label="Šifarnici">${[
+        ['mesta', 'Mesta'],
+        ['prod', 'Prodavnice'],
+        ['avr', 'Vrste artikala'],
+        ['vrt', 'Vrste troška'],
+        ['pra', 'Pravila'],
+        ['art', 'Artikli'],
+        ['oso', 'Pokloni'],
+        ['rac', 'Računi'],
+        ['oba', 'Obaveze'],
+      ]
+        .map(([k, n]) => `<button data-sf="${k}" aria-pressed="${k === sf}">${n}</button>`)
+        .join('')}</div><div class="blk">${D[sf]()}</div>`;
     },
     provera() {
       const Z = zaProveru();
       return `<h2>Za proveru</h2><p class="mut">Stavke označene „ne računa se“ ne ulaze u zbirove dok ne odlučiš.</p>${
         Z.map((t) => {
           const a = sum(t.l || [], (l) => l.a);
-          return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 260px">${esc(t.v)} · ${dIme(t.d)}<br><span class="mut sm">${t.skip ? esc(t.n || 'Iznos nije u mejlu') : t.hold ? 'Ne računa se. ' + esc(t.n || '') : esc(t.n || 'Procenjeni iznos ili vrsta')} ${t.l?.length ? '· ' + esc([...new Set(t.l.map((l) => kN(G.av[l.n ? G.art(l.n, t.f || t.v, l.va)[0] : l.va]?.k)))].join(', ')) : ''}</span></div><b class="num">${a ? f2(a) : ''}</b>${t.hold ? `${t.zam ? `<button data-hz="${esc(t.id)}">Zameni raniji upis</button>` : ''}<button data-ha="${esc(t.id)}">Dodaj</button><button data-hd="${esc(t.id)}">Odbaci</button>` : t.skip ? `<button data-tx="${esc(t.id)}">Upiši iznos</button><button data-hd="${esc(t.id)}">Odbaci</button>` : `<button data-tx="${esc(t.id)}">Izmeni</button><button data-ok="${esc(t.id)}">U redu je</button>`}</div>`;
+          return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 260px">${esc(t.v)} · ${dIme(t.d)}<br><span class="mut sm">${t.skip ? esc(t.n || 'Iznos nije u mejlu') : t.hold ? 'Ne računa se. ' + esc(t.n || '') : esc(t.n || 'Procenjeni iznos ili vrsta')} ${t.l?.length ? '· ' + esc([...new Set(t.l.map((l) => kN(G.av[l.n ? G.art(l.n, t.f || t.v, l.va)[0] : G.rv(l.va)]?.k)))].join(', ')) : ''}</span></div><b class="num">${a ? f2(a) : ''}</b>${t.hold ? `${t.zam ? `<button data-hz="${esc(t.id)}">Zameni raniji upis</button>` : ''}<button data-ha="${esc(t.id)}">Dodaj</button><button data-hd="${esc(t.id)}">Odbaci</button>` : t.skip ? `<button data-tx="${esc(t.id)}">Upiši iznos</button><button data-hd="${esc(t.id)}">Odbaci</button>` : `<button data-tx="${esc(t.id)}">Izmeni</button><button data-ok="${esc(t.id)}">U redu je</button>`}</div>`;
         }).join('') || '<p>Nema ničega za proveru.</p>'
       }`;
     },
@@ -1512,26 +1730,19 @@ function appSr(LANG, DEMO) {
     }
   <div class="f"><label>Vrsta unosa<select id="utip"${n ? '' : ' disabled'}><option value="t">Trošak</option><option value="u"${tip === 'u' ? ' selected' : ''}>Priliv</option><option value="p"${tip === 'p' ? ' selected' : ''}>Prenos</option></select></label><label class="s">Datum<input type="date" id="ud" value="${t.d}" required></label></div>
   <div class="f"><label class="d">Mesto ili opis<input id="uv" list="mesta" value="${esc(t.v || '')}" required></label>${vise ? '' : `<label class="s"><span id="uil">Iznos u RSD</span><input id="ua" inputmode="decimal" value="${tip !== 't' ? (t.iz ?? '') : t.ev ? String(t.ev).replace('.', ',') : l[0] ? String(l[0].a).replace('.', ',') : ''}" required></label><label class="s" id="uvl">Valuta<select id="uval"><option>RSD</option><option${t.ev ? ' selected' : ''}>EUR</option></select></label><label class="s" id="ukl">Kurs evra<input id="uku" inputmode="decimal" value="${String(t.ku || G.op.kurs).replace('.', ',')}"></label>`}</div><p class="mut sm" id="urs"></p>
-  <div class="f" data-za="t">${vise ? '' : `<label>Vrsta artikla<select id="uva">${opsVa(l[0]?.va || 'ostalo')}</select></label>`}<label>Plaćeno sa<select id="ur">${Object.entries(
+  <div class="f" data-za="t">${vise ? '' : `<label>Vrsta artikla<select id="uva">${opsVa(G.rv(l[0]?.va || 'ostalo'))}</select></label>`}<label>Plaćeno sa<select id="ur">${Object.entries(
     PO,
   )
     .map(([k, v]) => `<option value="${k}"${(t.r || 'tekuci') === k ? ' selected' : ''}>${v}</option>`)
     .join(
       '',
-    )}</select></label><label>Učestalost<select id="uj"><option value="">Redovno</option><option value="j"${t.j ? ' selected' : ''}>Jednokratno</option><option value="g"${t.g ? ' selected' : ''}>Godišnje</option></select></label><label id="uzl">Poklon za<select id="uz"><option value="">nije poklon</option>${Object.values(
-    G.ob,
-  )
-    .filter((o) => o.za && stanjeOb(o) !== 'bivsa')
-    .map(
-      (o) => `<option value="${esc(o.za)}"${t.za === o.za ? ' selected' : ''}>${esc(o.ime || o.n)}</option>`,
-    )
-    .join('')}</select></label></div>
+    )}</select></label><label>Učestalost<select id="uj"><option value="">Redovno</option><option value="j"${t.j ? ' selected' : ''}>Jednokratno</option><option value="g"${t.g ? ' selected' : ''}>Godišnje</option></select></label>${vise && l.length < 2 ? '' : `<label id="uzl">${vise ? 'Poklon za, ceo račun' : 'Poklon za'}<select id="uz">${((V) => opsPok(V.length > 1 ? '*' : V[0], t.d, V.length > 1 ? '<option value="*" selected>po stavkama</option>' : ''))([...new Set(vise ? l.map((x) => pokV(zaL(t, x))) : [pokV(zaL(t, l[0]))])])}</select></label>`}</div>
   <div class="f" data-za="p"><label>Sa<select id="uod">${Object.entries(PO)
     .map(([k, v]) => `<option value="${k}"${(t.od || 'tekuci') === k ? ' selected' : ''}>${v}</option>`)
     .join('')}</select></label><label>Na<select id="uu">${Object.entries(PO)
     .map(([k, v]) => `<option value="${k}"${(t.u || 'kes') === k ? ' selected' : ''}>${v}</option>`)
     .join('')}</select></label></div>
-  ${vise ? l.map((x, i) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 180px">${esc(x.n || vN(x.va))}${x.q && x.q !== 1 ? ` <span class="mut">× ${x.q}</span>` : ''}</div><span class="num">${f2(x.a)}</span><select data-li="${i}" style="width:210px" aria-label="Vrsta artikla">${opsVa(x.n ? G.art(x.n, t.f || t.v, x.va)[0] : x.va)}</select></div>`).join('') + '<p class="mut sm" style="padding-top:8px">Promena vrste za artikal važi i za buduće kupovine.</p>' : ''}
+  ${vise ? l.map((x, i) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 calc(100% - 120px)">${esc(x.n || vN(x.va))}${x.q && x.q !== 1 ? ` <span class="mut">× ${x.q}</span>` : ''}</div><span class="num">${f2(x.a)}</span><select data-li="${i}" style="flex:1 1 200px;width:auto" aria-label="Vrsta artikla">${opsVa(x.n ? G.art(x.n, t.f || t.v, x.va)[0] : G.rv(x.va))}</select><select data-lz="${i}" style="flex:1 1 200px;width:auto" aria-label="Poklon za">${opsPok(pokV(zaL(t, x)), t.d)}</select></div>`).join('') + '<p class="mut sm" style="padding-top:8px">Promena vrste za artikal važi i za buduće kupovine. Poklon važi samo za ovu stavku.</p>' : ''}
   <div class="f"><label class="d">Napomena<input id="un" value="${esc(t.n || '')}"></label></div><div class="row sp"><div>${n ? '' : '<button type="button" data-bris>Obriši</button>'}</div><div class="row"><button type="button" data-zatvori>Odustani</button><button class="p">Sačuvaj</button></div></div></form>`;
     const za = () => {
         $$('[data-za]', dlg).forEach((e) => (e.hidden = e.dataset.za !== $('#utip').value));
@@ -1560,6 +1771,35 @@ function appSr(LANG, DEMO) {
         };
     if (!vise) ($('#ua').addEventListener('input', za), ($('#uku').oninput = za));
     za();
+    if (vise && $('#uz')) {
+      $('#uz').onchange = () => {
+        const v = $('#uz').value;
+        if (v !== '*') $$('[data-lz]', dlg).forEach((s) => (s.value = v));
+      };
+      $$('[data-lz]', dlg).forEach(
+        (s) =>
+          (s.onchange = () => {
+            const V = new Set($$('[data-lz]', dlg).map((s) => s.value)),
+              u = $('#uz');
+            if (V.size > 1 && !$('[value="*"]', u))
+              u.insertAdjacentHTML('afterbegin', '<option value="*">po stavkama</option>');
+            u.value = V.size > 1 ? '*' : [...V][0];
+          }),
+      );
+    }
+    /* the item type is suggested by place until the user picks one */
+    if (n && !pre && !vise) {
+      let sam = 'ostalo';
+      $('#uv').onchange = () => {
+        const u = $('#uva');
+        if (u.value !== sam || $('#utip').value !== 't') return;
+        const c = G.chain($('#uv').value),
+          b = {};
+        if (c.v === 'ostalo') for (const x of G.L) if (x.c === c.n) b[x.va] = (b[x.va] || 0) + 1;
+        const v = c.v !== 'ostalo' ? c.v : Object.entries(b).sort((a, b) => b[1] - a[1])[0]?.[0] || 'ostalo';
+        u.value = sam = G.av[v] ? v : 'ostalo';
+      };
+    }
     $$('[data-brzo]', dlg).forEach(
       (b) =>
         (b.onclick = () => {
@@ -1609,7 +1849,7 @@ function appSr(LANG, DEMO) {
       }
       let x = {
         d,
-        v: $('#uv').value.trim(),
+        v: ((v) => (t.v0 && v === t.v ? t.v0 : v))($('#uv').value.trim()),
         n: $('#un').value.trim() || null,
         pr: null,
         skip: null,
@@ -1622,7 +1862,14 @@ function appSr(LANG, DEMO) {
           r: $('#ur').value,
           j: j === 'j' ? 1 : null,
           g: j === 'g' ? 1 : null,
-          ...($('#uz').value || t.za ? { za: $('#uz').value || null } : {}),
+          ...((p) =>
+            vise
+              ? t.za
+                ? { za: null, po: null }
+                : {}
+              : p.za || t.za
+                ? { za: p.za || null, po: p.po || null }
+                : {})(pokP(vise ? '' : $('#uz').value)),
         };
         if (!vise) {
           const e = $('#uval').value === 'EUR';
@@ -1640,6 +1887,12 @@ function appSr(LANG, DEMO) {
               if (s.value !== G.art(nl[i].n, t.f || t.v, nl[i].va)[0]) ov[nart(nl[i].n)] = s.value;
             } else nl[i].va = s.value;
           });
+          $$('[data-lz]', dlg).forEach((s) => {
+            const y = nl[+s.dataset.lz];
+            delete y.za;
+            delete y.po;
+            Object.assign(y, pokP(s.value));
+          });
           x.l = nl;
           if (Object.keys(ov).length) patch('sif/artikli', { m: ov });
         }
@@ -1652,7 +1905,7 @@ function appSr(LANG, DEMO) {
           tx: { [novId()]: { ...x, s: 'rucno', t: sada(), ...(t.pv ? { pv: t.pv } : {}) } },
         });
       else if (t.src === 'mes' && d.slice(0, 7) !== t.d.slice(0, 7)) {
-        const { id, src, ...st } = t;
+        const { id, src, v0, ...st } = t;
         await patch('mes/' + d.slice(0, 7), { tx: { [id]: { ...st, ...x } } });
         await patch('mes/' + t.d.slice(0, 7), { tx: { [id]: null } });
       } else await upisi(t, x);
@@ -1760,6 +2013,13 @@ function appSr(LANG, DEMO) {
       }
       const x = {
         n: $('#on').value.trim(),
+        ...(o.za && o.rg && $('#on').value.trim() !== o.n
+          ? {
+              ime: $('#on')
+                .value.trim()
+                .replace(/^[^:]*:\s*/, ''),
+            }
+          : {}),
         iz: eu() ? Math.round(a * ku() * 100) / 100 : a,
         val: eu() ? 'EUR' : null,
         ev: eu() ? a : null,
@@ -2090,6 +2350,65 @@ function appSr(LANG, DEMO) {
     for (const l of G.L) if (l.pi) (u[l.pi] ??= new Map()).set(nart(l.n), l.n);
     return u;
   };
+  /* types used by key in the app and the daily job: they can be renamed but not deleted */
+  const STALNE = {
+    avr: [
+      'ostalo',
+      'neras',
+      'kes-neras',
+      'poklon',
+      'racun-ost',
+      'dostava',
+      'pretplata',
+      'parking',
+      'telefon',
+      'struja',
+      'karte',
+      'knjiga',
+    ],
+    vrt: ['ostalo', 'pokloni'],
+  };
+  const brV = (w, k) =>
+    `<button class="l" data-dv="${w}|${esc(k)}" aria-label="Obriši vrstu"${STALNE[w].includes(k) ? ' disabled title="Koristi je program, može samo da se preimenuje"' : ''}>Obriši</button>`;
+  function formaBrisiVrstu(w, k) {
+    const av = w === 'avr',
+      X = av ? G.av : G.vr,
+      x = X[k],
+      put = av ? 'sif/artvrste' : 'sif/vrste';
+    if (!x) return;
+    const br = G.L.filter((l) => (av ? l.va : l.k) === k).length,
+      ima =
+        br ||
+        (av
+          ? [
+              ...Object.values(sif('pravila')),
+              ...Object.values(sif('prodavnice')),
+              ...Object.values(sif('mesta')),
+            ].some((p) => G.rv(p.v) === k) ||
+            Object.values(sif('artikli')).some((v) => G.rv(v) === k) ||
+            Object.values(G.ob).some((o) => o.va === k) ||
+            Object.values(G.av0).some((v) => v.u === k)
+          : Object.values(G.av).some((v) => v.k === k) || Object.values(G.vr0).some((v) => v.u === k)),
+      O = Object.fromEntries(Object.entries(X).filter(([y]) => y !== k));
+    dlg.innerHTML = `<form id="fbv"><h2>Brisanje vrste</h2><p style="margin:10px 0">Vrsta <b>${esc(x.n)}</b> ${br ? `se koristi u stavkama: <b>${br}</b>.` : ima ? 'se koristi u šifarnicima.' : 'se nigde ne koristi, pa brisanje ne menja nijedan trošak.'}</p>${ima ? `<div class="f"><label>Prebaci sve u<select id="bvu">${av ? opsVa('ostalo').replace(new RegExp('<option value="' + k + '"[^>]*>[^<]*</option>'), '') : ops(O, 'ostalo')}</select></label></div><p class="mut sm" style="margin-bottom:12px">Zbirovi po vrstama se menjaju i za ranije mesece, a ukupni iznosi ostaju isti. Možeš da vratiš dugmetom „Razdvoji“ na dnu šifarnika.</p>` : ''}<div class="row" style="justify-content:flex-end"><button type="button" data-zatvori>Odustani</button><button class="p">${ima ? 'Prebaci i obriši' : 'Obriši'}</button></div></form>`;
+    $('[data-zatvori]', dlg).onclick = () => dlg.close();
+    $('#fbv').onsubmit = (e) => {
+      e.preventDefault();
+      patch(put, { m: { [k]: ima ? { u: $('#bvu').value } : null } });
+      dlg.close();
+    };
+    dlg.showModal();
+  }
+  const mesto = (n) => G.mesta.find((m) => m.n === n),
+    upMesto = (m, x) => patch('sif/mesta', { m: Object.fromEntries(m.b.map(([k, i]) => [k, { i, ...x }])) });
+  /* renaming: every original name points to the new one, and the new name gets its own row, so its type also applies when typed by hand */
+  const preimenuj = (m, n) => {
+    const c = mesto(n),
+      v = m.v || c?.v || null,
+      z = { n, v, p: 1, x: null },
+      K = [...m.b, ...(c?.b || []), [norm(n), n]];
+    return patch('sif/mesta', { m: Object.fromEntries(K.map(([k, i]) => [k, { i, ...z }])) });
+  };
   function formaBrisiPravilo(id) {
     const p = sif('pravila')[id],
       A = [...(upotreba()[id] || new Map())],
@@ -2324,7 +2643,7 @@ function appSr(LANG, DEMO) {
         ...(/gotov|kes/.test(r.np) ? { r: 'kes' } : {}),
       };
     if (!st.length) x.t = sada();
-    for (const k of ['j', 'g', 'o', 'r', 't', 'za', 'pv']) if (st[0]?.[k]) x[k] = st[0][k];
+    for (const k of ['j', 'g', 'o', 'r', 't', 'za', 'po', 'pv']) if (st[0]?.[k]) x[k] = st[0][k];
     if (r.hold) {
       x.hold = 1;
       if (r.sug) {
@@ -2426,6 +2745,7 @@ function appSr(LANG, DEMO) {
             'Vrsta troška': kN(l.k),
             Grupa: ['', 'Stalni', 'Promenljivi', 'Jednokratni i godišnji'][l.g],
             'Plaćeno sa': PO[l.t.r || 'tekuci'],
+            'Poklon za': l.za ? za1(l.za, l.po) || '' : '',
             Objekat: l.t.o || '',
             Napomena: l.t.n || '',
           })),
@@ -2452,6 +2772,23 @@ function appSr(LANG, DEMO) {
       d(
         'Pravila',
         Object.values(sif('pravila')).map((p) => ({ Reč: p.r, 'Vrsta artikla': vN(p.v) })),
+      );
+      d(
+        'Mesta',
+        G.mesta.map((m) => ({
+          Naziv: m.n,
+          'Vrsta artikla': m.v ? vN(m.v) : '',
+          'Broj upisa': m.br,
+          'U ponudi': m.po ? 'da' : 'ne',
+        })),
+      );
+      d(
+        'Prodavnice',
+        Object.values(sif('prodavnice')).map((p) => ({ Reč: p.r, Naziv: p.n, 'Vrsta artikla': vN(p.v) })),
+      );
+      d(
+        'Artikli',
+        Object.entries(sif('artikli')).map(([k, v]) => ({ Artikal: k, 'Vrsta artikla': vN(v) })),
       );
       d(
         'Obaveze',
@@ -2515,6 +2852,70 @@ function appSr(LANG, DEMO) {
     if (!b || !G || dlg.contains(b)) return;
     const D = b.dataset,
       t = (D.tx || D.ha || D.hd || D.hz || D.ok) && nadji(D.tx || D.ha || D.hd || D.hz || D.ok);
+    if (D.sf) {
+      S.sf = D.sf;
+      S.sq = '';
+      S.sva = '';
+      crtaj();
+      return;
+    }
+    if ('sva' in D) {
+      S.sva = D.sva;
+      crtaj();
+      return;
+    }
+    if (D.dv) return formaBrisiVrstu(...D.dv.split('|'));
+    if (D.sav) return void patch('sif/artvrste', { m: { [D.sav]: { u: null } } });
+    if (D.svt) return void patch('sif/vrste', { m: { [D.svt]: { u: null } } });
+    if (D.mer) return void upMesto(mesto(D.mer), { n: null });
+    if (D.dov) return void patch('sif/artikli', { m: { [D.dov]: null } });
+    if (D.pod) {
+      if (b.dataset.siguran) patch('sif/prodavnice', { m: { [D.pod]: null } });
+      else {
+        b.dataset.siguran = 1;
+        b.textContent = 'Potvrdi brisanje';
+      }
+      return;
+    }
+    if ('nme' in D)
+      return formaNaziv(
+        'Novo mesto',
+        ['Uobičajena vrsta artikla', opsVa('ostalo')],
+        (n, v) =>
+          n &&
+          patch('sif/mesta', { m: { [norm(n)]: { i: n, v: v === 'ostalo' ? null : v, p: 1, x: null } } }),
+      );
+    if ('nrc' in D)
+      return formaNaziv(
+        'Nov račun',
+        [
+          'Grupa i valuta',
+          Object.entries(PO)
+            .flatMap(([k, n]) =>
+              ['RSD', 'EUR']
+                .filter((v) =>
+                  k === 'devizni' ? v === 'EUR' : k === 'kes' || k === 'tekuci' ? v === 'RSD' : true,
+                )
+                .map((v) => `<option value="${k}|${v}">${n}, ${v}</option>`),
+            )
+            .join(''),
+        ],
+        (n, g) =>
+          n &&
+          patch('sif/racuni', {
+            m: {
+              [novId()]: {
+                n,
+                p: g.split('|')[0],
+                val: g.split('|')[1],
+                st: null,
+                d: null,
+                t: null,
+                r: Math.max(0, ...Object.values(G.rac).map((r) => r.r || 0)) + 1,
+              },
+            },
+          }),
+      );
     if (D.tab) idi(D.tab);
     else if (D.go) idi(D.go);
     else if (D.m) {
@@ -2660,6 +3061,23 @@ function appSr(LANG, DEMO) {
       S[x.id] = x.value;
       crtaj();
     } else if (D.ov != null) patch('sif/artikli', { m: { [D.ov]: x.value } });
+    else if (D.men) {
+      const m = mesto(D.men),
+        n = x.value.trim();
+      if (!n) x.value = D.men;
+      else if (m && n !== m.n) {
+        x.blur();
+        preimenuj(m, n);
+      }
+    } else if (D.mev) {
+      const m = mesto(D.mev);
+      if (m) upMesto(m, { v: x.value || null });
+    } else if (D.mep) {
+      const m = mesto(D.mep);
+      if (m) upMesto(m, x.checked ? { p: 1, x: null } : { p: null, x: 1 });
+    } else if (D.pon && x.value.trim()) patch('sif/prodavnice', { m: { [D.pon]: { n: x.value.trim() } } });
+    else if (D.pov) patch('sif/prodavnice', { m: { [D.pov]: { v: x.value } } });
+    else if (D.rcn && x.value.trim()) patch('sif/racuni', { m: { [D.rcn]: { n: x.value.trim() } } });
     else if (D.vtn && x.value.trim()) patch('sif/vrste', { m: { [D.vtn]: { n: x.value.trim() } } });
     else if (D.vtg) patch('sif/vrste', { m: { [D.vtg]: { g: x.value } } });
     else if (D.van && x.value.trim()) patch('sif/artvrste', { m: { [D.van]: { n: x.value.trim() } } });
@@ -2701,6 +3119,21 @@ function appSr(LANG, DEMO) {
     kas = setTimeout(crtaj, 180);
   });
   document.addEventListener('submit', (e) => {
+    if (e.target.id === 'fpo') {
+      e.preventDefault();
+      const r = norm($('#por').value),
+        v = $('#pov').value,
+        n = $('#pon').value.trim();
+      if (r && n)
+        patch('sif/prodavnice', {
+          m: {
+            [novId()]: { r: r.length < 4 ? r + ' ' : r, n, v, ...(/-ost$|^ostalo$/.test(v) ? {} : { s: 1 }) },
+          },
+        }).then(() => {
+          document.activeElement.blur?.();
+          osvezi();
+        });
+    }
     if (e.target.id === 'fpr') {
       e.preventDefault();
       const r = $('#prr').value;
