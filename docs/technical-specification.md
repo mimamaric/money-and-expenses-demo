@@ -1,6 +1,6 @@
 # Technical specification
 
-Version 1.10. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+Version 1.10.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
 
 ## 1. Real app and demo
 
@@ -58,6 +58,7 @@ Entries are grouped by month, so one read returns a whole month. A deleted entry
 | `pr` | Amount needs to be checked |
 | `um` | Earlier entries that this one replaces |
 | `pv` | Balance check to which the entry belongs |
+| `nb` | Time at which the bank had not charged the entry yet, so it moves to the next check |
 | `ev`, `ku` | Amount in euros and exchange rate |
 | `hold`, `skip`, `dup` | Waiting for a decision, skipped, and the reason |
 
@@ -101,6 +102,8 @@ difference = previous balance + income − expenses ± transfers − actual bala
 | Actual balance is lower | An expense or a transfer is probably missing |
 | Actual balance is higher | An income is missing, or an expense was recorded twice or at a higher amount |
 | Match | Difference below 1 RSD; 200 RSD for the foreign currency account, because of exchange rates |
+
+For the latest check, the app looks for up to three entries that add up exactly to the difference: purchases of the same day recorded with a later time, and automatic bills the bank has not charged yet. The user confirms, and only `pv` or `nb` is written.
 
 A new check takes over all unresolved checks in a row for the same accounts, so there is never more than one open difference per account group. Missing cash is recorded automatically as unassigned cash.
 
@@ -161,7 +164,7 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - Backups are checked for completeness before they replace an older copy.
 
 ## 6. Testing
-Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.10:
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.10.1:
 
 | Check | Result |
 |---|---|

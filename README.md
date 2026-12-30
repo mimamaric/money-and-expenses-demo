@@ -57,7 +57,7 @@ Dates and amounts are generated relative to today, so the answers can differ sli
 |---|---|
 | [Requirements](docs/requirements.md) | Scope, user stories with acceptance criteria, key product decisions |
 | [Technical specification](docs/technical-specification.md) | Architecture, data model, business rules, security, testing, limitations |
-| [Changelog](CHANGELOG.md) | What changed in each version, from 1.0 to 1.10 |
+| [Changelog](CHANGELOG.md) | What changed in each version, from 1.0 to 1.10.1 |
 
 ## Roles
 

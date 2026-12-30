@@ -200,11 +200,7 @@ function demoPodaci(L) {
       u.add(p);
       const kg = / kg$/.test(p[0]),
         q = kg ? iz(5, 18) / 10 : 1;
-      l.push({
-        a: Math.round(p[3] * q * (0.92 + R() * 0.16) * 100) / 100,
-        n: t(p[0], p[1]),
-        q,
-      });
+      l.push({ a: Math.round(p[3] * q * (0.92 + R() * 0.16) * 100) / 100, n: t(p[0], p[1]), q });
     }
     upis(d, { v, f: v, l, s: 'mani', h: pd(iz(9, 19)) + ':' + pd(iz(0, 59)) });
   };
@@ -233,30 +229,13 @@ function demoPodaci(L) {
     for (const [id, o] of Object.entries(OB))
       upis(dan(k, o[2]), {
         v: o[0],
-        l: [
-          {
-            a: id === 'struja' ? iz(3300, 5600) : id === 'kom' ? iz(9300, 10900) : o[1],
-            va: o[3],
-          },
-        ],
+        l: [{ a: id === 'struja' ? iz(3300, 5600) : id === 'kom' ? iz(9300, 10900) : o[1], va: o[3] }],
         s: id === 'struja' || id === 'kom' ? 'mejl' : 'ob',
       });
     for (const o of Object.values(GO))
       if ((mb(k) + 12 - mb(0)) % 12 === o[4] % 12 && k < 0)
-        upis(dan(k, o[2]), {
-          v: o[0],
-          l: [{ a: Math.round(o[1] * 0.96), va: o[3] }],
-          s: 'rucno',
-          g: 1,
-        });
-    upis(dan(k, 5), {
-      v: t('Plata', 'Salary'),
-      tip: 'u',
-      pl: 1,
-      iz: 158000,
-      r: 'tekuci',
-      s: 'rucno',
-    });
+        upis(dan(k, o[2]), { v: o[0], l: [{ a: Math.round(o[1] * 0.96), va: o[3] }], s: 'rucno', g: 1 });
+    upis(dan(k, 5), { v: t('Plata', 'Salary'), tip: 'u', pl: 1, iz: 158000, r: 'tekuci', s: 'rucno' });
     if (k < 0 || D.getDate() >= 6) {
       upis(dan(k, 6), {
         v: t('Na štednju', 'To savings'),
@@ -305,12 +284,7 @@ function demoPodaci(L) {
         r: 'kes',
         s: 'rucno',
       });
-    for (const d of [6, 21])
-      upis(dan(k, d), {
-        v: PU,
-        l: [{ a: iz(4800, 6400), va: 'gorivo' }],
-        s: 'mani',
-      });
+    for (const d of [6, 21]) upis(dan(k, d), { v: PU, l: [{ a: iz(4800, 6400), va: 'gorivo' }], s: 'mani' });
     for (let i = 0; i < 3; i++)
       upis(dan(k, iz(1, 28)), {
         v: t('Parking servis', 'City parking'),
@@ -421,12 +395,7 @@ function demoPodaci(L) {
   for (const [d, h, v, l] of C) for (const [p, q, a] of l) red(d, h, v, t(p[0], p[1]), q, a);
   const sad = dn + 'T' + pd(D.getHours()) + ':' + pd(D.getMinutes()) + ':' + pd(D.getSeconds()),
     rac = (n, p, val, st, r) => ({ n, p, val, st, r, d: dn, t: sad });
-  upis(pre(2), {
-    v: t('Poklon kartica', 'Gift card'),
-    l: [{ a: 3500, va: 'poklon' }],
-    s: 'rucno',
-    za: 'ng',
-  });
+  upis(pre(2), { v: t('Poklon kartica', 'Gift card'), l: [{ a: 3500, va: 'poklon' }], s: 'rucno', za: 'ng' });
   /* balance checks: one from two weeks ago that matches, and one today with a difference of 1,250 */
   const ps = (x, d, q) => x.d > d || (x.d === d && (x.h ? x.d + 'T' + x.h : x.t || '') > q),
     uc = (d1, q1, d2, q2) =>
@@ -483,22 +452,14 @@ function demoPodaci(L) {
         s: 'mejl',
         t: sad,
       },
-      'sif/vrste': {
-        m: mapa(V, (v, i) => ({ n: t(v[0], v[1]), g: v[2], r: i })),
-      },
+      'sif/vrste': { m: mapa(V, (v, i) => ({ n: t(v[0], v[1]), g: v[2], r: i })) },
       'sif/artvrste': { m: mapa(A, (v) => ({ n: t(v[0], v[1]), k: v[2] })) },
       'sif/pravila': { m: pr },
       'sif/artikli': { m: {} },
       'sif/prodavnice': { m: pro },
       'sif/obaveze': {
         m: {
-          ...mapa(OB, (o) => ({
-            n: o[0],
-            iz: o[1],
-            dan: o[2],
-            va: o[3],
-            kw: o[0].toLowerCase(),
-          })),
+          ...mapa(OB, (o) => ({ n: o[0], iz: o[1], dan: o[2], va: o[3], kw: o[0].toLowerCase() })),
           ...mapa(GO, (o) => ({
             n: o[0],
             iz: o[1],
@@ -577,14 +538,7 @@ function demoPodaci(L) {
             ku: ks,
             z: 'https://example.com/',
           },
-          u3: {
-            n: t('Telefon', 'Phone'),
-            mo: 'Nova 5',
-            d: dan(-4, 14),
-            p: TC,
-            c: 52900,
-            ku: kt,
-          },
+          u3: { n: t('Telefon', 'Phone'), mo: 'Nova 5', d: dan(-4, 14), p: TC, c: 52900, ku: kt },
           u4: {
             n: t('Bokal za vodu', 'Water jug'),
             d: dan(-14, 8),

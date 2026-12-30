@@ -2,6 +2,9 @@
 
 Versions of the app that the demo follows. The demo leaves out features that depend on a private account, such as reading email.
 
+## 1.10.1 (30 Dec 2026)
+- A balance difference caused by timing is explained and can be confirmed with one click: a purchase recorded with a later time than its payment, or an automatic bill the bank has not charged yet.
+
 ## 1.10 (29 Dec 2026)
 - New codebook: devices, with purchase date, price, deadline for returns and repairs, and a link to the documents folder.
 - The real cost of a device: price plus supplies and repairs found in the recorded expenses.

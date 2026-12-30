@@ -5,11 +5,7 @@ function appEn(LANG, DEMO) {
     $$ = (q, e = document) => [...e.querySelectorAll(q)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const f0 = (n) => Math.round(n || 0).toLocaleString('en-GB'),
-    f2 = (n) =>
-      (n || 0).toLocaleString('en-GB', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+    f2 = (n) => (n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const norm = (s) =>
     String(s ?? '')
       .toLowerCase()
@@ -144,11 +140,7 @@ function appEn(LANG, DEMO) {
       av = Object.fromEntries(Object.entries(ziv(av0)).map(([k, v]) => [k, { ...v, k: rk(v.k) }])),
       ov = sif('artikli'),
       pra = Object.entries(sif('pravila'))
-        .map(([id, p]) => ({
-          id,
-          r: norm(p.r) + (/ $/.test(p.r) ? ' ' : ''),
-          v: p.v,
-        }))
+        .map(([id, p]) => ({ id, r: norm(p.r) + (/ $/.test(p.r) ? ' ' : ''), v: p.v }))
         .filter((p) => p.r)
         .sort((a, b) => b.r.length - a.r.length || (a.id < b.id ? -1 : 1)),
       pro = Object.entries(sif('prodavnice'))
@@ -175,12 +167,7 @@ function appEn(LANG, DEMO) {
                 v: 'ostalo',
               },
           q = me[norm(o.n)];
-        return {
-          ...o,
-          b: o.n,
-          ...(q?.n ? { n: q.n } : {}),
-          ...(q?.v ? { v: rv(q.v), s: 1 } : {}),
-        };
+        return { ...o, b: o.n, ...(q?.n ? { n: q.n } : {}), ...(q?.v ? { v: rv(q.v), s: 1 } : {}) };
       })());
     const art = (ime, v, va) =>
       (c2[ime + '|' + v + '|' + va] ??= (() => {
@@ -368,12 +355,7 @@ function appEn(LANG, DEMO) {
               )
               .slice(0, -(o.manje || 0) || undefined)
           : o.ned
-            ? nedelje(m).map((d) => ({
-                id: id + '-n' + pad(d),
-                ...o,
-                dan: d,
-                iz: o.iz * o.ned,
-              }))
+            ? nedelje(m).map((d) => ({ id: id + '-n' + pad(d), ...o, dan: d, iz: o.iz * o.ned }))
             : [{ id, ...o }],
       )
       .filter((o) =>
@@ -474,9 +456,11 @@ function appEn(LANG, DEMO) {
   }
   /* ---------- money ---------- */
   const uRsd = (r, ku) => (r.val === 'EUR' ? r.st * (ku || G.op.kurs || 117) : r.st);
+  /* nb = a cost the bank had not charged at time nb, so it belongs to the next check */
   /* balance check: c = {d,t,g:{group:{st,pst,pd,pt}}}; an entry with pv belongs to that check whatever its date */
   const PRAG = { devizni: 200 },
-    posle = (x, d, t) => x.d > d || (x.d === d && (x.h ? x.d + 'T' + x.h : x.t || '') > t);
+    posle = (x, d, t) =>
+      x.nb ? x.nb > (t || d) : x.d > d || (x.d === d && (x.h ? x.d + 'T' + x.h : x.t || '') > t);
   const ucinak = (x, p, ku) =>
     x.skip || x.hold
       ? 0
@@ -508,6 +492,31 @@ function appEn(LANG, DEMO) {
     const r = g.pst + sum(uProveri(id, p), (x) => ucinak(x, p, G.prov[id].ku)) - g.st;
     return Math.abs(r) < (PRAG[p] || 1) ? 0 : Math.round(r * 100) / 100;
   };
+  /* explains a difference: u = paid before the balances were entered but recorded later that day, k = automatic bill the bank has not charged yet; at most three entries, latest check only */
+  function objasni(id, p) {
+    const c = G.prov[id],
+      r = razlika(id, p);
+    if (!r || Object.values(G.prov).some((x) => x.g[p] && x.t > c.t)) return null;
+    const u = (x) => -ucinak(x, p, c.ku),
+      K = [
+        ...G.T.filter((x) => u(x) > 0 && x.d === c.d && !G.prov[x.pv] && !x.nb && posle(x, c.d, c.t))
+          .slice(-12)
+          .map((x) => ({ x, a: u(x), v: 'u' })),
+        ...uProveri(id, p)
+          .filter((x) => x.s === 'ob' && u(x) > 0 && !G.prov[x.pv])
+          .slice(-4)
+          .map((x) => ({ x, a: -u(x), v: 'k' })),
+      ];
+    const nadji = (n, i, z, L) => {
+      if (!n) return Math.abs(z) < 1 ? L : null;
+      for (; i < K.length; i++) {
+        const o = nadji(n - 1, i + 1, z - K[i].a, [...L, K[i]]);
+        if (o) return o;
+      }
+      return null;
+    };
+    return nadji(1, 0, r, []) || nadji(2, 0, r, []) || nadji(3, 0, r, []);
+  }
   const provere = () =>
     Object.entries(G.prov)
       .sort((a, b) => (a[1].t < b[1].t ? 1 : -1))
@@ -817,20 +826,7 @@ function appEn(LANG, DEMO) {
       ost = pl - mes,
       ods = Math.max(0, Math.floor(Math.min(zelja, ost) / 1e3) * 1e3),
       fond = Math.min(ods, god);
-    return {
-      h,
-      red,
-      pl,
-      pct,
-      mes,
-      god,
-      zelja,
-      ost,
-      ods,
-      fond,
-      prava: ods - fond,
-      slob: ost - ods,
-    };
+    return { h, red, pl, pct, mes, god, zelja, ost, ods, fond, prava: ods - fond, slob: ost - ods };
   }
   /* ---------- purchase check ---------- */
   const DANA = 500,
@@ -839,12 +835,7 @@ function appEn(LANG, DEMO) {
     const d0 = danas(),
       n = novac(),
       st = G.op.stOn === false ? 0 : planStednje().ods,
-      T = Array.from({ length: DANA }, (_, i) => ({
-        d: dPlus(d0, i),
-        ob: [],
-        va: 0,
-        pr: [],
-      }));
+      T = Array.from({ length: DANA }, (_, i) => ({ d: dPlus(d0, i), ob: [], va: 0, pr: [] }));
     for (let i = 0, m = d0.slice(0, 7); T.some((t) => t.d.slice(0, 7) === m); i++, m = mAdd(m, 1)) {
       const p = prognoza(m),
         k = brDana(m),
@@ -1714,12 +1705,7 @@ function appEn(LANG, DEMO) {
       }`;
     },
   };
-  const PO = {
-    tekuci: 'Current accounts',
-    kes: 'Cash',
-    stednja: 'Savings',
-    devizni: 'Euro account',
-  };
+  const PO = { tekuci: 'Current accounts', kes: 'Cash', stednja: 'Savings', devizni: 'Euro account' };
   let crta = 0;
   function crtaj() {
     if (!G) return;
@@ -1984,12 +1970,7 @@ function appEn(LANG, DEMO) {
         };
         if (!vise) {
           const e = $('#uval').value === 'EUR';
-          x.l = [
-            {
-              a: e ? Math.round(a * uK() * 100) / 100 : a,
-              va: $('#uva').value,
-            },
-          ];
+          x.l = [{ a: e ? Math.round(a * uK() * 100) / 100 : a, va: $('#uva').value }];
           if (e || t.ev) {
             x.ev = e ? a : null;
             x.ku = e ? uK() : null;
@@ -2018,14 +1999,7 @@ function appEn(LANG, DEMO) {
       dlg.close();
       if (n)
         await patch('mes/' + d.slice(0, 7), {
-          tx: {
-            [novId()]: {
-              ...x,
-              s: 'rucno',
-              t: sada(),
-              ...(t.pv ? { pv: t.pv } : {}),
-            },
-          },
+          tx: { [novId()]: { ...x, s: 'rucno', t: sada(), ...(t.pv ? { pv: t.pv } : {}) } },
         });
       else if (t.src === 'mes' && d.slice(0, 7) !== t.d.slice(0, 7)) {
         const { id, src, v0, ...st } = t;
@@ -2170,10 +2144,7 @@ function appEn(LANG, DEMO) {
         }
         const { id: _, ...st } = S.sif.obaveze.m[id];
         patch('sif/obaveze', {
-          m: {
-            [id]: { do: dPlus(d, -1) },
-            [novId()]: { ...st, ...x, poc: d, pret: id },
-          },
+          m: { [id]: { do: dPlus(d, -1) }, [novId()]: { ...st, ...x, poc: d, pret: id } },
         });
       } else patch('sif/obaveze', { m: { [id || novId()]: x } });
       dlg.close();
@@ -2535,13 +2506,13 @@ function appEn(LANG, DEMO) {
     const ot = new Set($$('details[open]', dlg).map((x) => x.dataset.p)),
       P = Object.keys(PO)
         .filter((p) => c.g[p])
-        .map((p) => ({ p, g: c.g[p], r: razlika(id, p), X: uProveri(id, p) }));
+        .map((p) => ({ p, g: c.g[p], r: razlika(id, p), X: uProveri(id, p), O: objasni(id, p) }));
     const cekaju = zaProveru()
       .filter((t) => t.hold || t.skip)
       .filter((t) => P.some((x) => x.r && (t.r || 'tekuci') === x.p && t.d >= x.g.pd && t.d <= c.d)).length;
     dlg.innerHTML = `<form id="fr" data-id="${id}"><h2>Balance check</h2><p class="mut">${dIme(c.d)}, ${c.t.slice(11, 16)}</p>${P.map(
-      ({ p, g, r, X }) =>
-        `<div class="blk" style="margin-top:18px"><h3>${PO[p]}</h3><div class="li"><div>By your entries</div><span class="num">${fP(g.st + r, p, c.ku)}</span></div><div class="li"><div>Actual balance</div><span class="num">${fP(g.st, p, c.ku)}</span></div>${r ? `<div class="li"><div><b>Difference</b></div><b class="num">${fP(Math.abs(r), p, c.ku)}</b></div><p style="margin:10px 0">${razTxt(r, p, c.ku)}</p><div class="row" style="flex-wrap:wrap"><button type="button" data-dod="${p}" class="p">${r > 0 ? 'Add a cost' : 'Add income'}</button><button type="button" data-pren="${p}">Add transfer</button><button type="button" data-ner="${p}">Record as unassigned</button></div>` : `<p style="margin:10px 0"><b>${g.z ? 'Replaced by a newer check.' : 'It matches.'}</b></p>`}<details data-p="${p}"${ot.has(p) ? ' open' : ''}><summary class="li" style="cursor:pointer"><span>Entries since the last balance, ${dIme(g.pd)} (${X.length}) ▾</span></summary>${
+      ({ p, g, r, X, O }) =>
+        `<div class="blk" style="margin-top:18px"><h3>${PO[p]}</h3><div class="li"><div>By your entries</div><span class="num">${fP(g.st + r, p, c.ku)}</span></div><div class="li"><div>Actual balance</div><span class="num">${fP(g.st, p, c.ku)}</span></div>${r ? `<div class="li"><div><b>Difference</b></div><b class="num">${fP(Math.abs(r), p, c.ku)}</b></div>${O ? `<p style="margin:10px 0 0"><b>The difference can be explained like this:</b></p>${O.map((o) => `<div class="li"><div>${esc(o.x.v)}<br><span class="mut sm">${o.v === 'u' ? 'paid before the balances were entered' : 'the bank has not charged this yet'}</span></div><span class="num">${fP(Math.abs(o.a), p, c.ku)}</span></div>`).join('')}<p class="mut sm" style="margin:8px 0">Confirming changes no amounts and no balances.</p><p style="margin:0 0 14px"><button type="button" data-obj="${p}" class="p">That is right, reconcile</button></p><p class="mut" style="margin:0 0 8px">If not, enter what is missing:</p>` : `<p style="margin:10px 0">${razTxt(r, p, c.ku)}</p>`}<div class="row" style="flex-wrap:wrap"><button type="button" data-dod="${p}"${O ? '' : ' class="p"'}>${r > 0 ? 'Add a cost' : 'Add income'}</button><button type="button" data-pren="${p}">Add transfer</button><button type="button" data-ner="${p}">Record as unassigned</button></div>` : `<p style="margin:10px 0"><b>${g.z ? 'Replaced by a newer check.' : 'It matches.'}</b></p>`}<details data-p="${p}"${ot.has(p) ? ' open' : ''}><summary class="li" style="cursor:pointer"><span>Entries since the last balance, ${dIme(g.pd)} (${X.length}) ▾</span></summary>${
           [...X]
             .sort((a, b) => (Math.abs(ucinak(b, p, c.ku) - r) < 1) - (Math.abs(ucinak(a, p, c.ku) - r) < 1))
             .map((x) => {
@@ -2578,15 +2549,19 @@ function appEn(LANG, DEMO) {
               pv: id,
               r: p,
               l: [{ a: r, va: 'ostalo' }],
-              ...(uEur(p)
-                ? {
-                    ev: Math.round((r / (c.ku || G.op.kurs)) * 100) / 100,
-                    ku: c.ku,
-                  }
-                : {}),
+              ...(uEur(p) ? { ev: Math.round((r / (c.ku || G.op.kurs)) * 100) / 100, ku: c.ku } : {}),
             }
           : { d: c.d, pv: id, tip: 'u', iz: String(-r), r: p },
       );
+    });
+    na('[data-obj]', async (b) => {
+      const O = P.find((x) => x.p === b.dataset.obj).O;
+      b.disabled = true;
+      try {
+        for (const o of O) await upisi(o.x, o.v === 'u' ? { pv: id } : { nb: c.t + '~' });
+      } catch (e) {
+        b.disabled = false;
+      }
     });
     na('[data-pren]', (b) => {
       const p = b.dataset.pren,
@@ -2608,9 +2583,7 @@ function appEn(LANG, DEMO) {
         t = { d: c.d, v: 'Unassigned', r: p, s: 'rucno', t: sada(), pv: id };
       b.disabled = true;
       patch('mes/' + c.d.slice(0, 7), {
-        tx: {
-          [novId()]: r > 0 ? { ...t, l: [{ a: r, va: 'neras' }] } : { ...t, tip: 'u', iz: -r },
-        },
+        tx: { [novId()]: r > 0 ? { ...t, l: [{ a: r, va: 'neras' }] } : { ...t, tip: 'u', iz: -r } },
       }).catch(() => (b.disabled = false));
     });
     if (!dlg.open) dlg.showModal();
@@ -2713,19 +2686,14 @@ function appEn(LANG, DEMO) {
     dlg.showModal();
   }
   const mesto = (n) => G.mesta.find((m) => m.n === n),
-    upMesto = (m, x) =>
-      patch('sif/mesta', {
-        m: Object.fromEntries(m.b.map(([k, i]) => [k, { i, ...x }])),
-      });
+    upMesto = (m, x) => patch('sif/mesta', { m: Object.fromEntries(m.b.map(([k, i]) => [k, { i, ...x }])) });
   /* renaming: every original name points to the new one, and the new name gets its own row, so its type also applies when typed by hand */
   const preimenuj = (m, n) => {
     const c = mesto(n),
       v = m.v || c?.v || null,
       z = { n, v, p: 1, x: null },
       K = [...m.b, ...(c?.b || []), [norm(n), n]];
-    return patch('sif/mesta', {
-      m: Object.fromEntries(K.map(([k, i]) => [k, { i, ...z }])),
-    });
+    return patch('sif/mesta', { m: Object.fromEntries(K.map(([k, i]) => [k, { i, ...z }])) });
   };
   function formaBrisiPravilo(id) {
     const p = sif('pravila')[id],
@@ -2750,10 +2718,7 @@ function appEn(LANG, DEMO) {
     $('#fd').onsubmit = async (e) => {
       e.preventDefault();
       dlg.close();
-      if (A.length)
-        await patch('sif/artikli', {
-          m: Object.fromEntries(A.map(([k]) => [k, p.v])),
-        });
+      if (A.length) await patch('sif/artikli', { m: Object.fromEntries(A.map(([k]) => [k, p.v])) });
       await del();
     };
     dlg.showModal();
@@ -2859,10 +2824,7 @@ function appEn(LANG, DEMO) {
           }),
         );
       const n = (r[I.n] || '').trim();
-      t.l.push({
-        a: ref ? -Math.abs(a) : a,
-        ...(n && n !== '-' ? { n, q: broj(r[I.q]) || 1 } : {}),
-      });
+      t.l.push({ a: ref ? -Math.abs(a) : a, ...(n && n !== '-' ? { n, q: broj(r[I.q]) || 1 } : {}) });
     }
     const kl = (s) => {
       let h = 5381;
@@ -3093,10 +3055,7 @@ function appEn(LANG, DEMO) {
       );
       d(
         'Rules',
-        Object.values(sif('pravila')).map((p) => ({
-          Word: p.r,
-          'Item type': vN(p.v),
-        })),
+        Object.values(sif('pravila')).map((p) => ({ Word: p.r, 'Item type': vN(p.v) })),
       );
       d(
         'Places',
@@ -3109,18 +3068,11 @@ function appEn(LANG, DEMO) {
       );
       d(
         'Shops',
-        Object.values(sif('prodavnice')).map((p) => ({
-          Word: p.r,
-          Name: p.n,
-          'Item type': vN(p.v),
-        })),
+        Object.values(sif('prodavnice')).map((p) => ({ Word: p.r, Name: p.n, 'Item type': vN(p.v) })),
       );
       d(
         'Items',
-        Object.entries(sif('artikli')).map(([k, v]) => ({
-          Item: k,
-          'Item type': vN(v),
-        })),
+        Object.entries(sif('artikli')).map(([k, v]) => ({ Item: k, 'Item type': vN(v) })),
       );
       d(
         'Bills',
@@ -3171,12 +3123,7 @@ function appEn(LANG, DEMO) {
       );
       d(
         'Balances',
-        Object.values(G.rac).map((r) => ({
-          Account: r.n,
-          Balance: r.st,
-          Currency: r.val,
-          Date: r.d,
-        })),
+        Object.values(G.rac).map((r) => ({ Account: r.n, Balance: r.st, Currency: r.val, Date: r.d })),
       );
       X.writeFile(b, 'Money&Expenses demo ' + danas() + '.xlsx');
     } catch (e) {
@@ -3248,11 +3195,7 @@ function appEn(LANG, DEMO) {
         ['Usual item type', opsVa('ostalo')],
         (n, v) =>
           n &&
-          patch('sif/mesta', {
-            m: {
-              [norm(n)]: { i: n, v: v === 'ostalo' ? null : v, p: 1, x: null },
-            },
-          }),
+          patch('sif/mesta', { m: { [norm(n)]: { i: n, v: v === 'ostalo' ? null : v, p: 1, x: null } } }),
       );
     if ('nrc' in D)
       return formaNaziv(
@@ -3354,21 +3297,10 @@ function appEn(LANG, DEMO) {
     } else if ('ob' in D) formaOb(D.ob);
     else if ('odvoji' in D) {
       const z = planStednje();
-      forma(null, {
-        tip: 'p',
-        v: 'To savings',
-        iz: z.ods || '',
-        od: 'tekuci',
-        u: 'stednja',
-      });
+      forma(null, { tip: 'p', v: 'To savings', iz: z.ods || '', od: 'tekuci', u: 'stednja' });
     } else if ('npok' in D) formaPoklon();
     else if ('obg' in D)
-      formaOb('', {
-        dan: +danas().slice(8),
-        iz: '',
-        va: 'racun-ost',
-        mes: +danas().slice(5, 7),
-      });
+      formaOb('', { dan: +danas().slice(8), iz: '', va: 'racun-ost', mes: +danas().slice(5, 7) });
     else if (D.platig) {
       const o = G.ob[D.platig];
       forma(null, {
@@ -3404,25 +3336,13 @@ function appEn(LANG, DEMO) {
     } else if ('izvoz' in D) izvoz();
     else if ('prin' in D) formaPriliv('');
     else if ('prpl' in D)
-      formaPriliv('', {
-        n: 'Salary',
-        iz: '',
-        svaki: 1,
-        dan: 5,
-        on: true,
-        mes: mAdd(danas().slice(0, 7), 1),
-      });
+      formaPriliv('', { n: 'Salary', iz: '', svaki: 1, dan: 5, on: true, mes: mAdd(danas().slice(0, 7), 1) });
     else if (D.stiglo) {
       const [id, m] = D.stiglo.split('|');
       formaStanja({ prilivi: { [id]: { st: m } } }, G.op.prilivi?.[id]);
     } else if ('kupi' in D) {
       const a = iznos(S.ka);
-      forma(null, {
-        v: S.kn.trim(),
-        l: a > 0 ? [{ a, va: 'ostalo' }] : [],
-        r: 'tekuci',
-        j: 1,
-      });
+      forma(null, { v: S.kn.trim(), l: a > 0 ? [{ a, va: 'ostalo' }] : [], r: 'tekuci', j: 1 });
     } else if (D.prid) formaPriliv(D.prid);
     else if (D.dpr) formaBrisiPravilo(D.dpr);
     else if ('nvt' in D)
@@ -3432,10 +3352,7 @@ function appEn(LANG, DEMO) {
           'Group',
           '<option value="pr">Variable</option><option value="st">Fixed</option><option value="jed">One-off</option>',
         ],
-        (n, g) =>
-          patch('sif/vrste', {
-            m: { [novId()]: { n, g, r: Object.keys(G.vr).length } },
-          }),
+        (n, g) => patch('sif/vrste', { m: { [novId()]: { n, g, r: Object.keys(G.vr).length } } }),
       );
     else if ('nva' in D)
       formaNaziv('New item type', ['Expense category', ops(G.vr, '')], (n, k) =>
@@ -3519,12 +3436,7 @@ function appEn(LANG, DEMO) {
       if (r && n)
         patch('sif/prodavnice', {
           m: {
-            [novId()]: {
-              r: r.length < 4 ? r + ' ' : r,
-              n,
-              v,
-              ...(/-ost$|^ostalo$/.test(v) ? {} : { s: 1 }),
-            },
+            [novId()]: { r: r.length < 4 ? r + ' ' : r, n, v, ...(/-ost$|^ostalo$/.test(v) ? {} : { s: 1 }) },
           },
         }).then(() => {
           document.activeElement.blur?.();
@@ -3534,10 +3446,7 @@ function appEn(LANG, DEMO) {
     if (e.target.id === 'fpr') {
       e.preventDefault();
       const r = $('#prr').value;
-      if (r.trim())
-        patch('sif/pravila', {
-          m: { [novId()]: { r: norm(r), v: $('#prv').value } },
-        });
+      if (r.trim()) patch('sif/pravila', { m: { [novId()]: { r: norm(r), v: $('#prv').value } } });
     }
   });
   addEventListener('hashchange', () => {

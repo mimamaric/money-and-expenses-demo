@@ -1,6 +1,6 @@
 # Requirements
 
-Version 1.10 · Product Owner: Mirjana Marić
+Version 1.10.1 · Product Owner: Mirjana Marić
 
 ## 1. Goal
 
@@ -52,6 +52,7 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 - The app says whether an expense or an income is probably missing.
 - The user can add an entry, correct one, or record the rest as unassigned.
 - An unresolved difference stays visible and carries over to the next check.
+- If the difference comes only from timing, the app shows which entries explain it, and one click reconciles them without changing any amount or balance.
 
 ### US-5 Check a purchase
 *As a user, I want to know whether I can afford something, so that I do not run short before the next income.*
