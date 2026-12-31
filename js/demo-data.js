@@ -214,9 +214,9 @@ function demoPodaci(L) {
     },
     GO = {
       soft: [t('Kancelarijski softver', 'Office software'), 10900, 9, 'softver', 1],
-      reg: [t('Registracija auta', 'Car registration'), 28400, 17, 'registracija', 2],
+      reg: [t('Registracija auta', 'Car registration'), 28400, 17, 'registracija', 2, 'r'],
       por: [t('Porez na imovinu', 'Property tax'), 9400, 20, 'porez', 3],
-      serv: [t('Servis auta', 'Car service'), 36500, 12, 'autoservis', 5],
+      serv: [t('Servis auta', 'Car service'), 36500, 12, 'autoservis', 5, 's'],
       osig: [t('Osiguranje stana', 'Home insurance'), 7800, 21, 'osigstana', 7],
     };
   /* gifts: id, name, year of birth, day, months from now, amount */
@@ -426,6 +426,89 @@ function demoPodaci(L) {
     s2 = 88400 + 21700,
     s1 = z2(s2 + 1250 - uc(d1, q1, dn, sad)),
     s0 = z2(s1 - uc(d0, q0, d1, q1));
+  /* car: invented model; the last service and registration match the recorded costs */
+  const sd = dan(-7, 12),
+    rd = dan(-10, 17),
+    gd = (d, k) => +d.slice(0, 4) - k + d.slice(4),
+    sg = +sd.slice(0, 4),
+    god = (n) => t(n * 15 + '.000 km ili ' + n + '. godina', n * 15 + ',000 km or year ' + n),
+    cn = (sr, eg, a) => ({ n: t(sr, eg), a, g: sg }),
+    os = { fu: 1, ul: 1, fk: 1 },
+    rad = { 1: 1.1, 2: 1.8, 3: 1.3, 4: 1.8, 5: 1.1, 6: 2.2, 7: 1.1, 8: 1.8 },
+    cen = {
+      fu: cn('Filter ulja', 'Oil filter', 2400),
+      ul: cn('Motorno ulje', 'Engine oil', 8600),
+      fk: cn('Filter klime', 'Cabin filter', 3900),
+      kt: cn('Kočna tečnost', 'Brake fluid', 2100),
+      fv: cn('Filter vazduha', 'Air filter', 4300),
+      sv: cn('Svećice', 'Spark plugs', 15800),
+      rad: cn('Rad', 'Labour', 5400),
+    },
+    auto = {
+      n: t('Gradski auto', 'City car'),
+      mo: '1.2',
+      d: gd(sd, 4),
+      rast: 4,
+      cen,
+      plan: Object.fromEntries(
+        Object.entries(rad).map(([n, h]) => [
+          n,
+          {
+            r: god(+n),
+            l: {
+              ...os,
+              ...(n % 2 ? {} : { kt: 1 }),
+              ...(n % 4 ? {} : { fv: 1 }),
+              ...(n == 6 ? { sv: 1 } : {}),
+              rad: h,
+            },
+          },
+        ]),
+      ),
+      serv: Object.fromEntries(
+        [
+          [0, Math.round(36500 * 0.96), 33400],
+          [1, 27100, 25100],
+          [2, 28900, 16300],
+          [3, 22300, 8200],
+        ].map(([k, c, km]) => [
+          's' + k,
+          {
+            d: gd(sd, k),
+            c,
+            km,
+            r: god(4 - k),
+            ...(k
+              ? {}
+              : {
+                  st: [
+                    [cen.fu.n, 2400],
+                    [cen.ul.n, 8600],
+                    [cen.fk.n, 3900],
+                    [cen.kt.n, 2100],
+                    [cen.fv.n, 4300],
+                    [cen.rad.n, 9720],
+                    [t('Metlice brisača', 'Wiper blades'), 4020],
+                  ].map(([n, a]) => ({ n, a })),
+                  na: t('zamenjene i metlice brisača', 'wiper blades replaced too'),
+                }),
+          },
+        ]),
+      ),
+      reg: Object.fromEntries(
+        [Math.round(28400 * 0.96), 25300, 23100, 21900, 20500].map((c, k) => [
+          +rd.slice(0, 4) - k,
+          { d: gd(rd, k), c },
+        ]),
+      ),
+      upoz: {
+        n: t('Zamena prednjih guma', 'Front tyre replacement'),
+        t: t('prednje gume zameniti za najviše 6000 km', 'replace front tyres within 6000 km'),
+        od: sd,
+        km: 39400,
+        kw: t('gume', 'tyres'),
+      },
+    };
   const prov = {
     p1: { d: d1, t: q1, g: { tekuci: { st: s1, pst: s0, pd: d0, pt: q0 } } },
     p2: { d: dn, t: sad, g: { tekuci: { st: s2, pst: s1, pd: d1, pt: q1 } } },
@@ -467,6 +550,7 @@ function demoPodaci(L) {
             va: o[3],
             kw: o[0].toLowerCase(),
             mes: mb(o[4]),
+            ...(o[5] && { vo: o[5] }),
           })),
           ...Object.fromEntries(
             PK.map((p) => [
@@ -519,6 +603,7 @@ function demoPodaci(L) {
         },
       },
       'sif/provere': { m: prov },
+      'sif/auto': auto,
       'sif/uredjaji': {
         m: {
           u1: {
@@ -613,6 +698,7 @@ function demoBaza(st) {
     javi = (p) => setTimeout(() => subs.forEach((s) => p.startsWith(s.c + '/') && s.f(slika(s.c))), 0);
   return {
     doc: (p) => ({
+      get: async () => ({ exists: !!st[p], data: () => st[p], metadata: { fromCache: false } }),
       set: async (d) => {
         st[p] = kl(d);
         javi(p);

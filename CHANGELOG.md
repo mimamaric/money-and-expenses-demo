@@ -2,6 +2,16 @@
 
 Versions of the app that the demo follows. The demo leaves out features that depend on a private account, such as reading email.
 
+## 1.11 (31 Dec 2026)
+- New screen for the car: service and registration history, an estimate for the next four years, and the yearly cost of the car.
+- The service estimate combines the work listed for each year with the prices from the latest receipts. An amount can also be entered by hand.
+- Yearly bills for service and registration take a different amount for each year, so the forecast follows the estimate.
+- A note from the garage with a mileage limit becomes a reminder with an estimated date.
+- Excel export has two new sheets.
+
+## 1.10.2 (30 Dec 2026)
+- Automatic bills are checked against the latest saved data before they are recorded, so a window left open for long cannot record them under old terms. *(no effect in the demo)*
+
 ## 1.10.1 (30 Dec 2026)
 - A balance difference caused by timing is explained and can be confirmed with one click: a purchase recorded with a later time than its payment, or an automatic bill the bank has not charged yet.
 

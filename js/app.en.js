@@ -287,6 +287,8 @@ function appEn(LANG, DEMO) {
       })
       .sort((a, b) => a.n.localeCompare(b.n, 'sr-Latn'));
     G.ur = sif('uredjaji');
+    for (const [id, o] of Object.entries(G.ob))
+      if (o.vo) G.ob[id] = { ...o, iz: autoIz(o.vo, autoSled(o.vo)) ?? o.iz };
     $('#mesta').innerHTML = G.mesta
       .filter((m) => m.po)
       .map((m) => `<option value="${esc(m.n)}">`)
@@ -360,7 +362,8 @@ function appEn(LANG, DEMO) {
       )
       .filter((o) =>
         vazi(o, m + '-' + pad(Math.min(o.dan, new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()))),
-      );
+      )
+      .map((o) => (o.vo ? { ...o, iz: autoIz(o.vo, +m.slice(0, 4)) ?? o.iz } : o));
   const obPo = (x) => {
     const g = x.match(/^(.*)-n\d\d$/),
       o = G.ob[g ? g[1] : x];
@@ -639,7 +642,7 @@ function appEn(LANG, DEMO) {
         String(o.kw || o.n)
           .split('|')
           .some((w) => norm(w) && imeT(t).includes(norm(w))) &&
-        ((a) => a > o.iz * 0.22 && a < o.iz * 1.7)(sum(t.l || [], (l) => l.a));
+        ((a) => (o.vo ? a > 8000 : a > o.iz * 0.22 && a < o.iz * 1.7))(sum(t.l || [], (l) => l.a));
   const rok = (o, m) => m + '-' + pad(Math.min(o.dan, brDana(m)));
   const kupljeno = (o, m) =>
     sum(
@@ -669,7 +672,7 @@ function appEn(LANG, DEMO) {
         if (n < -45 || o.pres === m || !vazi(o, d) || placeno(o, m)) continue;
         R.push({
           id,
-          o: ostatak(o, m),
+          o: ostatak(o.vo ? { ...o, iz: autoIz(o.vo, g) ?? o.iz } : o, m),
           m,
           d,
           n,
@@ -939,7 +942,8 @@ function appEn(LANG, DEMO) {
     }
     return z;
   }
-  /* ---------- automatic bills ---------- */
+  /* ---------- automatske obaveze ----------
+   pre upisa se obaveze i mesec čitaju sa servera: podaci sačuvani u prozoru mogu da budu stari, pa bi se upisala obaveza po starim uslovima */
   let autoRadi = false;
   async function autoOb() {
     if (autoRadi || !db) return;
@@ -952,6 +956,20 @@ function appEn(LANG, DEMO) {
             d = m + '-' + pad(Math.min(o.dan, kraj)),
             id = 'ob-' + o.id + '-' + m;
           if (d > danas() || (S.mes[m]?.tx && id in S.mes[m].tx)) continue;
+          const [so, sm] = await Promise.all([db.doc('sif/obaveze').get(), db.doc('mes/' + m).get()]);
+          if ([so, sm].some((x) => x.metadata?.fromCache) || !so.exists) {
+            setTimeout(osvezi, 30000);
+            return;
+          }
+          if (
+            JSON.stringify(so.data()) !== JSON.stringify(S.sif.obaveze) ||
+            (sm.exists && JSON.stringify(sm.data()) !== JSON.stringify(S.mes[m]))
+          ) {
+            S.sif.obaveze = so.data();
+            if (sm.exists) S.mes[m] = sm.data();
+            setTimeout(osvezi, 0);
+            return;
+          }
           await patch('mes/' + m, {
             tx: {
               [id]: {
@@ -968,8 +986,10 @@ function appEn(LANG, DEMO) {
             },
           });
         }
-    } catch (e) {}
-    autoRadi = false;
+    } catch (e) {
+    } finally {
+      autoRadi = false;
+    }
   }
   /* ---------- views ---------- */
   const TAB = [
@@ -978,6 +998,7 @@ function appEn(LANG, DEMO) {
     ['troskovi', 'Expenses'],
     ['artikli', 'Items'],
     ['cekame', 'Coming up'],
+    ['auto', 'Car'],
     ['stednja', 'Savings'],
     ['forecast', 'Forecast'],
     ['novac', 'Money and bills'],
@@ -1030,6 +1051,66 @@ function appEn(LANG, DEMO) {
     !t.skip &&
     !t.hold &&
     (!!t.pr || (t.pr === undefined && (t.s === 'ob' || t.s === 'mejl') && promOb(t)));
+  /* car: serv = services, reg = registrations by year, cen = last price paid per item, plan = work for years 1 to 8 from the price list, ruc = amounts entered by hand, rast = yearly price growth in %, upoz = garage note with a mileage limit */
+  const AU = () => S.sif.auto || {},
+    auziv = (o) =>
+      Object.entries(o || {})
+        .filter(([, v]) => v)
+        .map(([id, v]) => ({ id, ...v })),
+    autoServ = () => auziv(AU().serv).sort((a, b) => (a.d < b.d ? -1 : 1)),
+    autoReg = () => auziv(AU().reg).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const autoRastR = () => {
+    const R = autoReg().slice(-4);
+    return R.length < 2 ? 0 : ((R.at(-1).c / R[0].c) ** (1 / (+R.at(-1).id - +R[0].id)) - 1) * 100;
+  };
+  const autoPl = (g) => AU().plan?.[((((g - (+AU().d?.slice(0, 4) || g) - 1) % 8) + 8) % 8) + 1];
+  const autoGod = (g) => g - +(AU().d?.slice(0, 4) || g),
+    autoIme = (g) => {
+      const p = autoPl(g),
+        k = autoGod(g);
+      return p ? (k > 8 ? `year ${k}, same work as at ${p.r.split(' or ')[0]}` : p.r) : '';
+    };
+  const autoStav = (g) => {
+    const A = AU(),
+      p = autoPl(g);
+    return p
+      ? Object.entries(p.l || {})
+          .filter(([k]) => A.cen?.[k])
+          .map(([k, q]) => ({
+            n: A.cen[k].n,
+            q,
+            a: A.cen[k].a * q * (1 + (A.rast || 0) / 100) ** Math.max(0, g - A.cen[k].g),
+          }))
+      : [];
+  };
+  const autoIz = (v, g) => {
+    const A = AU();
+    if (v === 's') {
+      const x = autoServ().find((x) => +x.d.slice(0, 4) === g);
+      if (x) return x.c;
+      return A.ruc?.['s' + g] ?? (Math.round(sum(autoStav(g), (x) => x.a)) || undefined);
+    }
+    if (A.reg?.[g]) return A.reg[g].c;
+    const z = autoReg().at(-1);
+    return A.ruc?.['r' + g] ?? (z ? Math.round(z.c * (1 + autoRastR() / 100) ** (g - +z.id)) : undefined);
+  };
+  const autoSled = (v) =>
+    (v === 's'
+      ? +(autoServ().at(-1)?.d || danas()).slice(0, 4)
+      : +(autoReg().at(-1)?.id || danas().slice(0, 4))) + 1;
+  const autoKm = () => {
+    const L = autoServ().filter((x) => x.km),
+      z = L.at(-1),
+      p = L.at(-2);
+    return z && p ? { z, dan: (z.km - p.km) / ((Date.parse(z.d) - Date.parse(p.d)) / 864e5) } : null;
+  };
+  const autoUpoz = () => {
+    const u = AU().upoz,
+      k = autoKm();
+    if (!u || u.gotovo) return null;
+    return { ...u, d: k && k.dan > 0 ? dPlus(k.z.d, Math.round((u.km - k.z.km) / k.dan)) : '' };
+  };
+  const autoTr = () => G.L.filter((l) => G.av[l.va]?.k === 'auto');
   /* device: {n,mo,d,p,c,g,z,na,r,ku,tr}; g = warranty longer than the legal guarantee, z = documents folder, r = words that recognise costs, ku = purchase line, tr = lines added (1) or removed (0) by hand; line = entry id|line number */
   const zakRok = (d) => {
       if (!d) return '';
@@ -1413,6 +1494,83 @@ function appEn(LANG, DEMO) {
       '',
     )}</details>${red('Groceries and other usual spending', z.va, '−')}${z.st ? red('To savings', z.st, '−') : ''}${ima ? red(sta, a, '−') : ''}<div class="tot"><span>${z.ost < 0 ? 'Short by' : 'Left'}</span><span class="num">${f0(Math.abs(z.ost))}</span></div>${z.ost < 0 ? '<p class="mut sm" style="padding-top:8px">That part would have to come from savings.</p>' : ''}</div></div></section>
   <div class="blk" style="margin-top:28px"><h2>What this is based on</h2>${z.plata ? `<div class="li" style="flex-wrap:wrap"><label for="kr" style="flex:1 1 220px">Reserve on current accounts and in cash<br><span class="mut sm">Below this amount a purchase is not recommended</span></label><input id="kr" inputmode="decimal" value="${f0(z.R)}" style="width:130px;text-align:right"></div>` : `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 220px">No regular salary included<br><span class="mut sm">Once added, its payday is taken into account</span></div><button data-prpl>Add salary</button></div>`}<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 220px">Account balances<br><span class="mut sm">${st > '1' ? 'current accounts entered on ' + dIme(st) : 'not entered yet'}</span></div><button data-stanja>Enter balances</button></div></div>`;
+    },
+    auto() {
+      const A = AU();
+      if (!A.n) return '<h2>Car</h2><p class="mut" style="margin-top:12px">No car data yet.</p>';
+      const Z = autoServ(),
+        R = autoReg(),
+        gs = autoSled('s'),
+        gr = autoSled('r'),
+        ob = (v) => Object.values(G.ob).find((o) => o.vo === v),
+        dan = (v, g) => {
+          const o = ob(v);
+          return o?.mes ? rok(o, g + '-' + pad(o.mes)) : '';
+        },
+        u = autoUpoz(),
+        K = autoKm(),
+        L = autoTr(),
+        god = dPlus(danas(), -365),
+        g0 = +danas().slice(0, 4),
+        GG = [g0 - 2, g0 - 1, g0].filter((g) => L.some((l) => +l.m.slice(0, 4) === g)),
+        VR = [...new Set(L.map((l) => l.va))]
+          .map((v) => ({
+            v,
+            a: GG.map((g) =>
+              sum(
+                L.filter((l) => l.va === v && +l.m.slice(0, 4) === g),
+                (l) => l.a,
+              ),
+            ),
+          }))
+          .filter((x) => x.a.some((a) => a >= 0.5))
+          .sort((a, b) => sum(b.a, (x) => x) - sum(a.a, (x) => x)),
+        kurs = G.op.kurs,
+        st = (X, uk) =>
+          `<details><summary class="sm">Items</summary>${X.map((x) => `<div class="li sm"><div>${esc(x.n)}</div><span class="num">${f0(x.a)}</span></div>`).join('')}${uk || ''}</details>`,
+        nova = (v, g) => {
+          const o = ob(v);
+          return o && G.T.find((t) => +t.d.slice(0, 4) >= g && odgovara(o, t));
+        },
+        ns = nova('s', gs),
+        nr = nova('r', gr);
+      const kart = (v, g) => {
+        const a = autoIz(v, g),
+          X = v === 's' ? autoStav(g) : [],
+          p = v === 's' && autoPl(g),
+          ru = A.ruc?.[v + g];
+        return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px"><b>${g}</b> ${p ? esc(autoIme(g)) : dan(v, g) ? dIme(dan(v, g)) : ''}<br><span class="mut sm">${ru != null ? 'the amount you entered' : p && p.c20 ? `2020 price list: ${p.c20} €, ${f0(p.c20 * kurs)} RSD` : v === 'r' ? 'based on how registration costs have grown' : ''}</span>${X.length && ru == null ? st(X) : ''}</div><b class="num">${a == null ? '–' : f0(a)}</b><button data-auruc="${v}${g}">Edit</button></div>`;
+      };
+      return `<section class="hero"><div><p class="mut">Next service</p><p class="big" style="font-size:clamp(30px,5vw,44px)">${f0(autoIz('s', gs))} RSD</p><p style="margin-top:10px">${dan('s', gs) ? dIme(dan('s', gs)) + ', ' : gs + '., '}<b>${esc(autoIme(gs))}</b></p></div><div><div class="stats" style="margin:0 0 10px"><div><span class="mut">Next registration</span><b>${f0(autoIz('r', gr))}</b><span class="mut sm">${dan('r', gr) ? dIme(dan('r', gr)) : ''}</span></div><div><span class="mut">Car, last 12 months</span><b>${f0(
+        sum(
+          L.filter((l) => l.d > god && l.d <= danas()),
+          (l) => l.a,
+        ),
+      )}</b><span class="mut sm">all costs together</span></div></div><p class="mut sm">${esc(A.n)} ${esc(A.mo || '')}${K ? `. It had ${f0(K.z.km)} km at the service on ${dIme(K.z.d)}, and you drive about ${f0(Math.round(K.dan * 3.65) * 100)} km a year.` : ''}</p></div></section>
+  ${u ? `<div class="blk warn"><h2>${esc(u.n)}</h2><p>The garage noted on ${dIme(u.od)}: “${esc(u.t)}”. That means no later than <b>${f0(u.km)} km</b>${u.d ? '' : '.'}${u.d ? `, and at your usual mileage around <b>${dIme(u.d)}</b>` : ''}</p><p class="mut sm" style="margin:6px 0 10px">This is not in the estimate. When you get a price, add it so the Forecast includes it.</p><div class="row"><button data-aukoc class="p">Add expected cost</button><button data-augot>Done</button></div></div>` : ''}
+  <div class="two" style="margin-top:18px"><div><div class="blk"><div class="row sp"><h2>Services</h2><button data-auserv="">Add service</button></div>${ns ? `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px">${esc(ns.v)}<br><span class="mut sm">${dIme(ns.d)} paid, not entered here</span></div><span class="num">${f0(sum(ns.l, (l) => l.a))}</span><button data-auserv="t:${esc(ns.id)}">Enter service</button></div>` : ''}${[
+    ...Z,
+  ]
+    .reverse()
+    .map(
+      (x) =>
+        `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px"><b>${dIme(x.d)}</b> ${esc(x.r || '')}<br><span class="mut sm">${[x.km ? f0(x.km) + ' km' : '', x.na].filter(Boolean).map(esc).join(', ')}</span>${x.st?.length ? st(x.st) : ''}</div><b class="num">${f0(x.c)}</b><button data-auserv="${esc(x.id)}">Edit</button></div>`,
+    )
+    .join('')}<div class="li"><div><b>Total</b></div><b class="num">${f0(sum(Z, (x) => x.c))}</b></div></div>
+  <div class="blk"><div class="row sp"><h2>Registrations</h2><button data-aureg="">Add registration</button></div>${nr ? `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px">${esc(nr.v)}<br><span class="mut sm">${dIme(nr.d)} paid, not entered here</span></div><button data-aureg="t:${nr.d.slice(0, 4)}">Enter registration</button></div>` : ''}${[
+    ...R,
+  ]
+    .reverse()
+    .map(
+      (x, i, q) =>
+        `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px"><b>${dIme(x.d)}</b><br><span class="mut sm">${[q[i + 1] && i < q.length - 2 ? ((z) => (z < 0 ? '−' : '+') + Math.abs(z).toFixed(1) + '% on the previous one')((x.c / q[i + 1].c - 1) * 100) : '', x.na].filter(Boolean).map(esc).join('. ')}</span></div><b class="num">${f0(x.c)}</b><button data-aureg="${x.id}">Edit</button></div>`,
+    )
+    .join(
+      '',
+    )}<div class="li"><div><b>Total</b></div><b class="num">${f0(sum(R, (x) => x.c))}</b></div></div></div>
+  <div><div class="blk"><h2>Services, estimate</h2>${[0, 1, 2, 3].map((i) => kart('s', gs + i)).join('')}<p class="mut sm" style="margin-top:8px">The work comes from the manufacturer’s price list and the prices from your latest receipts, growing by <button class="l" data-aurast>${String(A.rast || 0)}% a year</button>. The list covers eight years, then the schedule starts again.</p></div>
+  <div class="blk"><h2>Registration, estimate</h2>${[0, 1, 2, 3].map((i) => kart('r', gr + i)).join('')}<p class="mut sm" style="margin-top:8px">Average growth over the last three years: ${autoRastR().toFixed(1)}% a year.</p></div>
+  ${VR.length ? `<div class="blk"><h2>What the car costs</h2><div class="scroll"><table><thead><tr><th>Type</th>${GG.map((g) => `<th class="num">${g}</th>`).join('')}</tr></thead><tbody>${VR.map((x) => `<tr><td>${esc(vN(x.v))}</td>${x.a.map((a) => `<td class="num">${a ? f0(a) : '–'}</td>`).join('')}</tr>`).join('')}<tr><td><b>Total</b></td>${GG.map((g, i) => `<td class="num"><b>${f0(sum(VR, (x) => x.a[i]))}</b></td>`).join('')}</tr></tbody></table></div><p class="mut sm" style="margin-top:8px">From recorded costs.</p></div>` : ''}${/^https:\/\//.test(A.z || '') ? `<p class="ure sif" style="display:block"><a href="${esc(A.z)}" target="_blank" rel="noopener">Receipts and price lists</a></p>` : ''}</div></div>`;
     },
     stednja() {
       const z = planStednje(),
@@ -2069,6 +2227,15 @@ function appEn(LANG, DEMO) {
         rad().forEach((x) => (x.checked = x.value === w));
         $('#kvd').closest('.f').hidden = w !== 'n';
       };
+    if (id && o.vo) {
+      $('#oi').readOnly = true;
+      $('#oi')
+        .closest('.f')
+        .insertAdjacentHTML(
+          'afterend',
+          '<p class="mut sm">The amount is worked out on the Car tab and changed there.</p>',
+        );
+    }
     $('#fo').oninput = (e) => {
       if (e.target.name === 'kv') bir = e.target.value;
       if (e.target.id === 'or' && dv()) $('#oval').value = 'EUR';
@@ -2329,6 +2496,125 @@ function appEn(LANG, DEMO) {
         }
       };
     if (!dlg.open) dlg.showModal();
+  }
+  const dlgN = (h, f, cuvaj, bris) => {
+    dlg.innerHTML = `<form id="fau"><h2>${h}</h2>${f}<div class="row sp" style="margin-top:14px"><div>${bris ? '<button type="button" id="aubr">Delete</button>' : ''}</div><div class="row"><button type="button" data-zatvori>Cancel</button><button class="p">Save</button></div></div></form>`;
+    $('[data-zatvori]', dlg).onclick = () => dlg.close();
+    $('#fau').onsubmit = (e) => {
+      e.preventDefault();
+      if (cuvaj() !== false) dlg.close();
+    };
+    if (bris)
+      $('#aubr').onclick = (e) => {
+        const b = e.target;
+        if (b.dataset.s) {
+          bris();
+          dlg.close();
+        } else {
+          b.dataset.s = 1;
+          b.textContent = 'Confirm delete';
+        }
+      };
+    if (!dlg.open) dlg.showModal();
+  };
+  const zarez = (x) => String(x ?? '');
+  function formaServ(id) {
+    const t = id.startsWith('t:') && nadji(id.slice(2)),
+      x = AU().serv?.[id] || (t ? { d: t.d, c: sum(t.l, (l) => l.a) } : { d: danas() }),
+      nov = !AU().serv?.[id];
+    dlgN(
+      nov ? 'New service' : 'Service',
+      `<div class="f"><label class="s">Date<input type="date" id="aud" value="${esc(x.d)}" required></label><label class="s">Mileage<input id="auk" inputmode="numeric" value="${x.km || ''}"></label><label class="s">Amount in RSD<input id="auc" inputmode="decimal" value="${zarez(x.c)}" required></label></div><div class="f"><label class="d">Which service<input id="aur" value="${esc(x.r || (nov ? autoIme(+x.d.slice(0, 4)) : ''))}"></label><label class="d">Note<input id="aun" value="${esc(x.na || '')}"></label></div><p class="mut sm">This changes no costs or balances. The cost arrives with the receipt.</p>`,
+      () => {
+        const c = iznos($('#auc').value),
+          k = +$('#auk').value.replace(/\D/g, '');
+        if (!(c > 0)) {
+          $('#auc').focus();
+          return false;
+        }
+        patch('sif/auto', {
+          serv: {
+            [nov ? novId() : id]: {
+              d: $('#aud').value,
+              km: k || null,
+              c,
+              r: $('#aur').value.trim() || null,
+              na: $('#aun').value.trim() || null,
+            },
+          },
+        });
+      },
+      nov ? null : () => patch('sif/auto', { serv: { [id]: null } }),
+    );
+    if (nov) {
+      let bio = $('#aur').value;
+      $('#aud').onchange = () => {
+        if ($('#aur').value === bio) $('#aur').value = bio = autoIme(+$('#aud').value.slice(0, 4));
+      };
+    }
+  }
+  function formaReg(id) {
+    const g = id.startsWith('t:') && id.slice(2),
+      x =
+        AU().reg?.[id] ||
+        (g
+          ? {
+              d:
+                G.T.find(
+                  (t) =>
+                    t.d.startsWith(g) &&
+                    odgovara(
+                      Object.values(G.ob).find((o) => o.vo === 'r'),
+                      t,
+                    ),
+                )?.d || danas(),
+              c:
+                Math.round(
+                  sum(
+                    G.L.filter((l) => l.va === 'registracija' && l.m.startsWith(g)),
+                    (l) => l.a,
+                  ) * 100,
+                ) / 100,
+            }
+          : { d: danas() }),
+      nov = !AU().reg?.[id];
+    dlgN(
+      nov ? 'New registration' : 'Registration',
+      `<div class="f"><label class="s">Date<input type="date" id="aud" value="${esc(x.d)}" required></label><label class="s">Total in RSD<input id="auc" inputmode="decimal" value="${zarez(x.c)}" required></label><label class="d">Note<input id="aun" value="${esc(x.na || '')}"></label></div><p class="mut sm">Add up insurance, inspection, fees and the agency. This changes no costs or balances.</p>`,
+      () => {
+        const c = iznos($('#auc').value),
+          n = $('#aud').value.slice(0, 4);
+        if (!(c > 0)) {
+          $('#auc').focus();
+          return false;
+        }
+        patch('sif/auto', {
+          reg: {
+            ...(nov || n === id ? {} : { [id]: null }),
+            [n]: { d: $('#aud').value, c, na: $('#aun').value.trim() || null },
+          },
+        });
+      },
+      nov ? null : () => patch('sif/auto', { reg: { [id]: null } }),
+    );
+  }
+  function formaRuc(k) {
+    const A = AU(),
+      ra = k === 'rast',
+      v = ra ? A.rast : A.ruc?.[k];
+    dlgN(
+      ra ? 'Service price growth' : (k[0] === 's' ? 'Service ' : 'Registration ') + k.slice(1),
+      `<div class="f"><label class="s">${ra ? 'Percent a year' : 'Amount in RSD'}<input id="auc" inputmode="decimal" value="${zarez(v)}"${ra ? ' required' : ''}></label></div><p class="mut sm">${ra ? 'Applied to the prices from the latest receipts.' : 'Enter an amount if you know the price. An empty field brings back the estimate.'}</p>`,
+      () => {
+        const t = $('#auc').value.trim(),
+          a = iznos(t);
+        if ((t && !(a >= 0)) || (ra && !t)) {
+          $('#auc').focus();
+          return false;
+        }
+        patch('sif/auto', ra ? { rast: a } : { ruc: { [k]: t ? a : null } });
+      },
+    );
   }
   function formaPoklon() {
     dlg.innerHTML = `<form id="fg"><h2>Family gift</h2><div class="f"><label>Name<input id="gn" required></label><label>Date of birth<input type="date" id="gd" required></label><label>Gift amount in RSD<input id="gi" inputmode="decimal" required></label></div><div class="row" style="justify-content:flex-end"><button type="button" data-zatvori>Cancel</button><button class="p">Add</button></div></form>`;
@@ -3088,6 +3374,36 @@ function appEn(LANG, DEMO) {
           'Valid until': o.do || '',
         })),
       );
+      if (AU().n) {
+        d('Car services', [
+          ...autoServ().map((x) => ({
+            Date: x.d,
+            Km: x.km || '',
+            Service: x.r || '',
+            Amount: x.c,
+            Type: 'paid',
+            Note: x.na || '',
+          })),
+          ...[0, 1, 2, 3].map((i) => {
+            const g = autoSled('s') + i;
+            return {
+              Date: g + '.',
+              Km: '',
+              Service: autoIme(g),
+              Amount: autoIz('s', g),
+              Type: 'estimate',
+              Note: '',
+            };
+          }),
+        ]);
+        d('Car registrations', [
+          ...autoReg().map((x) => ({ Date: x.d, Amount: x.c, Type: 'paid', Note: x.na || '' })),
+          ...[0, 1, 2, 3].map((i) => {
+            const g = autoSled('r') + i;
+            return { Date: g + '.', Amount: autoIz('r', g), Type: 'estimate', Note: '' };
+          }),
+        ]);
+      }
       d(
         'Devices',
         Object.entries(G.ur).map(([id, u]) => {
@@ -3157,6 +3473,25 @@ function appEn(LANG, DEMO) {
     const D = b.dataset,
       t =
         (D.tx || D.ha || D.hd || D.hz || D.ok || D.hu) && nadji(D.tx || D.ha || D.hd || D.hz || D.ok || D.hu);
+    if ('auserv' in D) return formaServ(D.auserv);
+    if ('aureg' in D) return formaReg(D.aureg);
+    if (D.auruc) return formaRuc(D.auruc);
+    if ('aurast' in D) return formaRuc('rast');
+    if ('augot' in D) return patch('sif/auto', { upoz: { gotovo: danas() } });
+    if ('aukoc' in D) {
+      const u = autoUpoz(),
+        d = u.d || danas();
+      return formaOb('', {
+        n: u.n,
+        dan: +d.slice(8),
+        mes: +d.slice(5, 7),
+        iz: '',
+        va: 'autoservis',
+        kw: u.kw || '',
+        poc: danas(),
+        do: d.slice(0, 4) + '-12-31',
+      });
+    }
     if ('ure' in D) return formaUr(D.ure);
     if ('sfu' in D) {
       S.sf = 'ure';

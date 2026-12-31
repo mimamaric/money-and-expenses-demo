@@ -1,6 +1,6 @@
 # Technical specification
 
-Version 1.10.1. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+Version 1.11. This is a shortened public version. Internal identifiers, folder names and account details are left out.
 
 ## 1. Real app and demo
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|
 | `mes/YYYY-MM` | All entries of one month, `{tx: {id: entry}}` |
 | `mejl/<id>` | One document per processed email or appointment; also proof that it was already handled |
-| `sif/...` | Codebooks: places, shops, item types, categories, rules, items with a chosen type, bills, accounts, devices, balance checks, settings |
+| `sif/...` | Codebooks: places, shops, item types, categories, rules, items with a chosen type, bills, accounts, devices, car, balance checks, settings |
 
 Entries are grouped by month, so one read returns a whole month. A deleted entry keeps the value `null`, so that a repeated import does not bring it back.
 
@@ -156,6 +156,12 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - **Service reminder:** a normal yearly bill with a link `ur` to the device, so the forecast needs no separate rule.
 - All of this is stored with the device. Expense entries are not changed.
 
+### 4.12 Car
+- **Service estimate:** quantity × last price paid × (1 + growth) ^ years since that price. The plan covers eight years and then repeats, which is an assumption.
+- **Registration estimate:** the last amount grown by the average yearly rate of the last three years.
+- **Bills:** a yearly bill with the mark `vo` (`s` service, `r` registration) has no fixed amount. It is worked out for the year in which the bill falls due, so "Coming up", savings and the forecast always agree.
+- **Garage note:** the date is estimated from the mileage at the last two services. The cost stays out of the forecast until an expected amount is entered.
+
 ## 5. Security and privacy
 - Only the owner can read and write the real database. The platform enforces this, not the page.
 - Passwords, card numbers and bank account numbers are not stored.
@@ -164,11 +170,11 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - Backups are checked for completeness before they replace an older copy.
 
 ## 6. Testing
-Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.10.1:
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.11:
 
 | Check | Result |
 |---|---|
-| All 10 screens open in both languages without page errors | Passed |
+| All 11 screens open in both languages without page errors | Passed |
 | No horizontal scrolling on a 390 px wide phone screen | Passed |
 | The first CSV import records four receipts, the second skips all four | Passed |
 | Recording an expense leaves the entered balance unchanged | Passed |
@@ -178,7 +184,8 @@ Each release is checked with an automated browser script and then accepted by th
 | A renamed place appears in earlier entries, and the old name can be restored | Passed |
 | A type in use is merged into another and can be split again | Passed |
 | Device costs add up from recognised lines, and the purchase is not counted twice | Passed |
-| Excel export contains all 12 sheets | Passed |
+| Excel export contains all 14 sheets | Passed |
+| The car screen, savings and "Coming up" show the same service and registration amounts | Passed |
 
 ## 7. Known limitations
 - The forecast is an estimate from three months of spending. It does not predict price changes or unplanned costs.

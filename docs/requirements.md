@@ -1,6 +1,6 @@
 # Requirements
 
-Version 1.10.1 · Product Owner: Mirjana Marić
+Version 1.11 · Product Owner: Mirjana Marić
 
 ## 1. Goal
 
@@ -101,6 +101,16 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 - Supplies and repairs are found by words, added from the history by hand, or removed. The purchase itself is never counted twice.
 - Adding or changing a device does not change any expense, total or balance.
 - A service reminder counts in the forecast. Supplies do not get their own forecast line, because they are already in the typical month.
+
+### US-11 Plan car costs
+*As a user, I want to see what service and registration have cost and what to expect, so that yearly car bills do not surprise me.*
+
+- Each service has a date, mileage, amount and, if known, its items. Each registration has a date and total.
+- The next four services are estimated from the work planned for that year and the last price paid for each item, with an adjustable yearly growth.
+- Registration is estimated from its average growth over the last three years.
+- An amount entered by hand replaces the estimate for that year, and clearing it brings the estimate back.
+- The bills for service and registration use the amount for the year in which they fall due.
+- Changes on this screen do not change any expense or balance.
 
 ## 3. Quality requirements
 
