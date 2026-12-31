@@ -1,6 +1,6 @@
 # Technical specification
 
-Version 1.11. This is a shortened public version. Internal identifiers, folder names and account details are left out.
+Version 1.12. This is a shortened public version. Internal identifiers, folder names and account details are left out.
 
 ## 1. Real app and demo
 
@@ -161,6 +161,7 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - **Registration estimate:** the last amount grown by the average yearly rate of the last three years.
 - **Bills:** a yearly bill with the mark `vo` (`s` service, `r` registration) has no fixed amount. It is worked out for the year in which the bill falls due, so "Coming up", savings and the forecast always agree.
 - **Garage note:** the date is estimated from the mileage at the last two services. The cost stays out of the forecast until an expected amount is entered.
+- **Battery:** each lifetime is the number of days between two replacements, starting from the first registration. The next replacement is expected between the shortest and the longest one. The suggested cost is the last paid amount with yearly growth.
 
 ## 5. Security and privacy
 - Only the owner can read and write the real database. The platform enforces this, not the page.
@@ -170,7 +171,7 @@ The separator (comma, semicolon or tab) and encoding (UTF-8 or Windows-1250) are
 - Backups are checked for completeness before they replace an older copy.
 
 ## 6. Testing
-Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.11:
+Each release is checked with an automated browser script and then accepted by the Product Owner. For demo 1.12:
 
 | Check | Result |
 |---|---|
@@ -184,7 +185,7 @@ Each release is checked with an automated browser script and then accepted by th
 | A renamed place appears in earlier entries, and the old name can be restored | Passed |
 | A type in use is merged into another and can be split again | Passed |
 | Device costs add up from recognised lines, and the purchase is not counted twice | Passed |
-| Excel export contains all 14 sheets | Passed |
+| Excel export contains all 15 sheets | Passed |
 | The car screen, savings and "Coming up" show the same service and registration amounts | Passed |
 
 ## 7. Known limitations

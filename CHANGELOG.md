@@ -2,6 +2,12 @@
 
 Versions of the app that the demo follows. The demo leaves out features that depend on a private account, such as reading email.
 
+## 1.12 (31 Dec 2026)
+- Battery tracking on the car screen: when each battery was replaced, how long it lasted, and when to expect the next replacement.
+- A reminder to have the battery checked while the legal guarantee lasts, and an expected cost for the forecast.
+- The garage note says when its expected cost is already in the forecast.
+- Excel export has a new sheet for battery replacements.
+
 ## 1.11 (31 Dec 2026)
 - New screen for the car: service and registration history, an estimate for the next four years, and the yearly cost of the car.
 - The service estimate combines the work listed for each year with the prices from the latest receipts. An amount can also be entered by hand.

@@ -501,6 +501,7 @@ function demoPodaci(L) {
           { d: gd(rd, k), c },
         ]),
       ),
+      aku: { a1: { d: dan(-20, 9), km: 18900, c: 13900, na: t('sa ugradnjom', 'including fitting') } },
       upoz: {
         n: t('Zamena prednjih guma', 'Front tyre replacement'),
         t: t('prednje gume zameniti za najviše 6000 km', 'replace front tyres within 6000 km'),

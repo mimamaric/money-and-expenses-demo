@@ -1,6 +1,6 @@
 # Requirements
 
-Version 1.11 · Product Owner: Mirjana Marić
+Version 1.12 · Product Owner: Mirjana Marić
 
 ## 1. Goal
 
@@ -109,6 +109,7 @@ Replace a manual expense spreadsheet with an app that collects expenses with lit
 - The next four services are estimated from the work planned for that year and the last price paid for each item, with an adjustable yearly growth.
 - Registration is estimated from its average growth over the last three years.
 - An amount entered by hand replaces the estimate for that year, and clearing it brings the estimate back.
+- Battery replacements show how long each battery lasted. The next one is expected between the shortest and the longest lifetime so far.
 - The bills for service and registration use the amount for the year in which they fall due.
 - Changes on this screen do not change any expense or balance.
 
